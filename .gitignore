@@ -1,0 +1,4 @@
+secret.env
+prod_secret.env
+*.env
+!*.env.example
