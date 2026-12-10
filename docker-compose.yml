@@ -1,0 +1,38 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: bloodconnect
+      POSTGRES_PASSWORD: bloodconnect
+      POSTGRES_DB: bloodconnect
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bloodconnect -d bloodconnect"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  user_service:
+    build: ./user_service
+    ports:
+      - "1323:1323"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: on-failure
+
+  donor_service:
+    build: ./donor_service
+    ports:
+      - "1324:1324"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      user_service:
+        condition: service_started
+    restart: on-failure
+
+volumes:
+  pgdata:
