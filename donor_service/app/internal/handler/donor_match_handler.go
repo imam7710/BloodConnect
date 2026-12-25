@@ -67,7 +67,9 @@ func (h *DonorMatchHandler) Invite(c *echo.Context) error {
 		case errors.Is(err, domain.ErrForbidden):
 			return helper.Forbidden(c, err.Error())
 
-		case errors.Is(err, domain.ErrInvalidMatchStatus):
+		case errors.Is(err, domain.ErrInvalidMatchStatus),
+			errors.Is(err, domain.ErrBloodReqCancelled),
+			errors.Is(err, domain.ErrBloodRequestFulfilled):
 			return helper.BadRequest(c, err.Error())
 
 		default:
@@ -123,10 +125,9 @@ func (h *DonorMatchHandler) Accept(c *echo.Context) error {
 		case errors.Is(err, domain.ErrForbidden):
 			return helper.Forbidden(c, err.Error())
 
-		case errors.Is(err, domain.ErrInvalidMatchStatus):
-			return helper.BadRequest(c, err.Error())
-
-		case errors.Is(err, domain.ErrBloodRequestFulfilled):
+		case errors.Is(err, domain.ErrInvalidMatchStatus),
+			errors.Is(err, domain.ErrBloodReqCancelled),
+			errors.Is(err, domain.ErrBloodRequestFulfilled):
 			return helper.BadRequest(c, err.Error())
 
 		default:
@@ -197,8 +198,8 @@ func (h *DonorMatchHandler) Decline(c *echo.Context) error {
 }
 
 // GetByDonorID godoc
-// @Summary Get donor matches for requester
-// @Description Get donor matches from blood requests owned by the authenticated requester
+// @Summary Get invitations for donor
+// @Description Get the invitations sent to the authenticated donor, each with its blood request
 // @Tags Donor Matches
 // @Produce json
 // @Security BearerAuth

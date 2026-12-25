@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"donor-service/app/internal/domain"
@@ -16,7 +17,6 @@ type donorMatchUsecase struct {
 	bloodReqRepo         domain.BloodRequestRepository
 	userServiceRepo      domain.UserServiceHttpRepo
 	geoapifyRepo         domain.GeoapifyRepository
-	donationRepository   domain.DonationRepository
 }
 
 func NewDonorMatchUsecase(
@@ -24,14 +24,12 @@ func NewDonorMatchUsecase(
 	bloodReqRepo domain.BloodRequestRepository,
 	userServiceRepo domain.UserServiceHttpRepo,
 	geoapifyRepo domain.GeoapifyRepository,
-	donationRepository domain.DonationRepository,
 ) domain.DonorMatchUsecase {
 	return &donorMatchUsecase{
 		donorMatchRepository: donorMatchRepository,
 		bloodReqRepo:         bloodReqRepo,
 		userServiceRepo:      userServiceRepo,
 		geoapifyRepo:         geoapifyRepo,
-		donationRepository:   donationRepository,
 	}
 }
 
@@ -63,6 +61,10 @@ func (u *donorMatchUsecase) Invite(
 		return nil, domain.ErrForbidden
 	}
 
+	if err := domain.CheckRequestOpen(bloodRequest.Status); err != nil {
+		return nil, err
+	}
+
 	donorMatch, err := u.donorMatchRepository.GetByBloodRequestAndDonor(
 		ctx,
 		bloodRequestID,
@@ -84,6 +86,7 @@ func (u *donorMatchUsecase) Invite(
 	if err := u.donorMatchRepository.UpdateStatus(
 		ctx,
 		donorMatch.ID,
+		donorMatch.Status,
 		"invited",
 	); err != nil {
 		return nil, err
@@ -130,6 +133,12 @@ func (u *donorMatchUsecase) Accept(
 		return nil, err
 	}
 
+	// The repository checks this again under a lock. Checking here first avoids
+	// paying for a route that cannot be used.
+	if err := domain.CheckRequestOpen(bloodRequest.Status); err != nil {
+		return nil, err
+	}
+
 	acceptedCount, err := u.donorMatchRepository.CountAccepted(
 		ctx,
 		donorMatch.BloodRequestID,
@@ -167,54 +176,23 @@ func (u *donorMatchUsecase) Accept(
 
 	distanceKM := route.Distance
 
-	if route.DistanceUnits == "meters" {
+	if strings.EqualFold(route.DistanceUnits, "meters") {
 		distanceKM = route.Distance / 1000
 	}
 
-	// From here on the match is being changed, so the writes finish even if the
-	// client disconnects or the external calls used up most of the time.
+	// The write gets its own time limit, because the external calls may have used
+	// up most of the first one.
 	writeCtx, cancelWrite := context.WithTimeout(
 		context.WithoutCancel(ctx),
 		donorMatchTimeout,
 	)
 	defer cancelWrite()
 
-	if err := u.donorMatchRepository.UpdateDistance(
+	return u.donorMatchRepository.Accept(
 		writeCtx,
 		donorMatch.ID,
 		distanceKM,
-	); err != nil {
-		return nil, err
-	}
-
-	donorMatch.DistanceKM = distanceKM
-
-	if err := u.donorMatchRepository.UpdateStatus(
-		writeCtx,
-		donorMatch.ID,
-		"accepted",
-	); err != nil {
-		return nil, err
-	}
-
-	donorMatch.Status = "accepted"
-
-	donation := &entity.Donation{
-		ID:             uuid.New(),
-		BloodRequestID: donorMatch.BloodRequestID,
-		DonorID:        donorMatch.DonorID,
-		DonorMatchID:   donorMatch.ID,
-		Status:         "pending",
-	}
-
-	if err := u.donationRepository.Create(
-		writeCtx,
-		donation,
-	); err != nil {
-		return nil, err
-	}
-
-	return donorMatch, nil
+	)
 }
 
 func (u *donorMatchUsecase) Decline(
@@ -248,6 +226,7 @@ func (u *donorMatchUsecase) Decline(
 	if err := u.donorMatchRepository.UpdateStatus(
 		ctx,
 		donorMatch.ID,
+		donorMatch.Status,
 		"declined",
 	); err != nil {
 		return nil, err

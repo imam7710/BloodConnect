@@ -61,7 +61,7 @@ func main() {
 	donorMatchRepository := repository.NewDonorMatchRepository(db)
 	donationRepository := repository.NewDonationRepository(db)
 
-	donorMatchUsecase := usecase.NewDonorMatchUsecase(donorMatchRepository, bloodReqRepository, userServiceHttpRepo, geoapifyRepository, donationRepository)
+	donorMatchUsecase := usecase.NewDonorMatchUsecase(donorMatchRepository, bloodReqRepository, userServiceHttpRepo, geoapifyRepository)
 	donorMatchHandler := handler.NewDonorMatchHandler(donorMatchUsecase)
 
 	donationUsecase := usecase.NewDonationUsecase(donationRepository, donorMatchRepository, bloodReqRepository)

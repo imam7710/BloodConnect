@@ -17,10 +17,17 @@ type GeoapifyHospital struct {
 }
 
 type GeoapifyRoute struct {
-	Distance      float64 `json:"distance"`
-	DistanceUnits string  `json:"distance_units"`
-	Time          float64 `json:"time"`
-	Mode          string  `json:"mode"`
+	Distance      float64       `json:"distance"`
+	DistanceUnits string        `json:"distance_units"`
+	Time          float64       `json:"time"`
+	Mode          string        `json:"mode"`
+	Geometry      RouteGeometry `json:"geometry"`
+}
+
+// RouteGeometry is a GeoJSON MultiLineString. Each point is longitude, then latitude.
+type RouteGeometry struct {
+	Type        string        `json:"type" example:"MultiLineString"`
+	Coordinates [][][]float64 `json:"coordinates"`
 }
 
 type GeoapifyRepository interface {
@@ -38,5 +45,7 @@ type GeoapifyUsecase interface {
 		city string,
 	) ([]GeoapifyHospital, error)
 
-	GetGeoapifyRoute(ctx context.Context, donorMatchID uuid.UUID) (*GeoapifyRoute, error)
+	// GetGeoapifyRoute is only for the donor of the match, because the route
+	// starts at the donor's location.
+	GetGeoapifyRoute(ctx context.Context, donorID uuid.UUID, donorMatchID uuid.UUID) (*GeoapifyRoute, error)
 }

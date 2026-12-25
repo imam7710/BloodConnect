@@ -122,11 +122,16 @@ func (r *geoapifyHttpRepo) GetGeoapifyRoute(ctx context.Context, req *dto.Geoapi
 	}
 
 	routeProperties := routingRes.Features[0].Properties
+	routeGeometry := routingRes.Features[0].Geometry
 
 	return &domain.GeoapifyRoute{
 		Distance:      routeProperties.Distance,
 		DistanceUnits: routeProperties.DistanceUnits,
 		Time:          routeProperties.Time,
 		Mode:          "Drive",
+		Geometry: domain.RouteGeometry{
+			Type:        routeGeometry.Type,
+			Coordinates: routeGeometry.Coordinates,
+		},
 	}, nil
 }

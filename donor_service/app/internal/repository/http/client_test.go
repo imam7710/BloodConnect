@@ -135,6 +135,23 @@ func TestGeoapify_EmptyRouteIsAnError(t *testing.T) {
 	assert.ErrorIs(t, err, domain.ErrUpstreamUnavailable)
 }
 
+func TestGeoapify_RouteKeepsGeometry(t *testing.T) {
+	url, _ := newTestServer(t, func(_ int32, w nethttp.ResponseWriter, _ *nethttp.Request) {
+		writeJSON(w, `{"features":[{
+			"properties":{"distance":5230,"distance_units":"meters","time":840},
+			"geometry":{"type":"MultiLineString","coordinates":[[[106.9896,-6.2349],[106.9921,-6.238]]]}
+		}]}`)
+	})
+
+	route, err := newTestGeoapify(url).GetGeoapifyRoute(context.Background(), &dto.GeoapifyRoutingRequest{})
+
+	require.NoError(t, err)
+	assert.Equal(t, domain.RouteGeometry{
+		Type:        "MultiLineString",
+		Coordinates: [][][]float64{{{106.9896, -6.2349}, {106.9921, -6.238}}},
+	}, route.Geometry)
+}
+
 func TestUserService_GetDonorProfile(t *testing.T) {
 	donorID := uuid.New()
 	url, _ := newTestServer(t, func(_ int32, w nethttp.ResponseWriter, r *nethttp.Request) {

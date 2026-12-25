@@ -15,6 +15,7 @@ var (
 	ErrInvalidDonationInput  = errors.New("invalid donation input")
 	ErrInvalidDonationStatus = errors.New("invalid donation status")
 	ErrDonorMatchNotAccepted = errors.New("donor match is not accepted")
+	ErrDonationExists        = errors.New("donor match already has a donation")
 )
 
 type DonationReq struct {
@@ -23,6 +24,8 @@ type DonationReq struct {
 }
 
 type DonationRepository interface {
+	// Create adds a donation unless its match already has one or its blood
+	// request is cancelled.
 	Create(
 		ctx context.Context,
 		donation *entity.Donation,

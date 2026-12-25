@@ -135,22 +135,30 @@ func (m *MockDonorMatchRepository) CountAccepted(
 	return args.Get(0).(int64), args.Error(1)
 }
 
-func (m *MockDonorMatchRepository) UpdateDistance(
-	ctx context.Context,
-	id uuid.UUID,
-	distanceKM float64,
-) error {
-	args := m.Called(ctx, id, distanceKM)
-	return args.Error(0)
-}
-
 func (m *MockDonorMatchRepository) UpdateStatus(
 	ctx context.Context,
 	id uuid.UUID,
-	status string,
+	from string,
+	to string,
 ) error {
-	args := m.Called(ctx, id, status)
+	args := m.Called(ctx, id, from, to)
 	return args.Error(0)
+}
+
+func (m *MockDonorMatchRepository) Accept(
+	ctx context.Context,
+	id uuid.UUID,
+	distanceKM float64,
+) (*entity.DonorMatch, error) {
+	args := m.Called(ctx, id, distanceKM)
+
+	var donorMatch *entity.DonorMatch
+
+	if args.Get(0) != nil {
+		donorMatch = args.Get(0).(*entity.DonorMatch)
+	}
+
+	return donorMatch, args.Error(1)
 }
 
 func (m *MockDonorMatchRepository) GetByDonorID(

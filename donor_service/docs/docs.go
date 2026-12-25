@@ -430,7 +430,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Create a pending donation from an accepted donor match",
+                "description": "Create a pending donation from an accepted donor match that has none. Accepting an invitation already creates one.",
                 "consumes": [
                     "application/json"
                 ],
@@ -473,6 +473,12 @@ const docTemplate = `{
                     },
                     "404": {
                         "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "409": {
+                        "description": "Conflict",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -557,14 +563,14 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Get donor matches from blood requests owned by the authenticated requester",
+                "description": "Get the invitations sent to the authenticated donor, each with its blood request",
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "Donor Matches"
                 ],
-                "summary": "Get donor matches for requester",
+                "summary": "Get invitations for donor",
                 "responses": {
                     "200": {
                         "description": "Success",
@@ -734,7 +740,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Get route information for a donor match using Geoapify",
+                "description": "Get the distance, travel time and line of the route from the authenticated donor to the hospital. The geometry is GeoJSON, longitude first.",
                 "produces": [
                     "application/json"
                 ],
@@ -760,6 +766,12 @@ const docTemplate = `{
                     },
                     "401": {
                         "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -942,11 +954,35 @@ const docTemplate = `{
                 "distance_units": {
                     "type": "string"
                 },
+                "geometry": {
+                    "$ref": "#/definitions/domain.RouteGeometry"
+                },
                 "mode": {
                     "type": "string"
                 },
                 "time": {
                     "type": "number"
+                }
+            }
+        },
+        "domain.RouteGeometry": {
+            "type": "object",
+            "properties": {
+                "coordinates": {
+                    "type": "array",
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "array",
+                            "items": {
+                                "type": "number"
+                            }
+                        }
+                    }
+                },
+                "type": {
+                    "type": "string",
+                    "example": "MultiLineString"
                 }
             }
         },

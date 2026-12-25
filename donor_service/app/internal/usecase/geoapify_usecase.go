@@ -43,13 +43,17 @@ func (u *geoapifyUsecase) GetGeoapifyHospitals(
 	return u.geoapifyRepo.GetGeoapifyHospitals(ctx, city)
 }
 
-func (u *geoapifyUsecase) GetGeoapifyRoute(ctx context.Context, donorMatchID uuid.UUID) (*domain.GeoapifyRoute, error) {
+func (u *geoapifyUsecase) GetGeoapifyRoute(ctx context.Context, donorID uuid.UUID, donorMatchID uuid.UUID) (*domain.GeoapifyRoute, error) {
 	ctx, cancel := context.WithTimeout(ctx, serviceTimeOut)
 	defer cancel()
 
 	match, err := u.donorMatchRepo.GetByID(ctx, donorMatchID)
 	if err != nil {
 		return nil, err
+	}
+
+	if match.DonorID != donorID {
+		return nil, domain.ErrForbidden
 	}
 
 	bloodReq, err := u.bloodReqRepo.GetById(ctx, match.BloodRequestID)

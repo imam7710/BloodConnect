@@ -26,6 +26,10 @@ type GeoapifyRoutingResponse struct {
 			DistanceUnits string  `json:"distance_units"`
 			Time          float64 `json:"time"`
 		} `json:"properties"`
+		Geometry struct {
+			Type        string        `json:"type"`
+			Coordinates [][][]float64 `json:"coordinates"`
+		} `json:"geometry"`
 	} `json:"features"`
 }
 

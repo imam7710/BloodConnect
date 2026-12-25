@@ -16,6 +16,19 @@ var (
 	ErrBloodRequestFulfilled = errors.New("blood request quantity already fulfilled")
 )
 
+// CheckRequestOpen returns an error when a blood request with this status no
+// longer takes donors.
+func CheckRequestOpen(status string) error {
+	switch status {
+	case "cancelled":
+		return ErrBloodReqCancelled
+	case "completed":
+		return ErrBloodRequestFulfilled
+	default:
+		return nil
+	}
+}
+
 type DonorMatchRepository interface {
 	GetByID(
 		ctx context.Context,
@@ -28,11 +41,23 @@ type DonorMatchRepository interface {
 		donorID uuid.UUID,
 	) (*entity.DonorMatch, error)
 
+	// UpdateStatus changes the status only while it still equals from. It
+	// returns ErrInvalidMatchStatus when another call changed it first.
 	UpdateStatus(
 		ctx context.Context,
 		id uuid.UUID,
-		status string,
+		from string,
+		to string,
 	) error
+
+	// Accept marks an invited match as accepted, saves its distance and creates
+	// its pending donation, or changes nothing. It fails when the blood request
+	// is closed or already has enough donors.
+	Accept(
+		ctx context.Context,
+		id uuid.UUID,
+		distanceKM float64,
+	) (*entity.DonorMatch, error)
 
 	Create(ctx context.Context, donor *entity.DonorMatch) error
 
@@ -40,12 +65,6 @@ type DonorMatchRepository interface {
 		ctx context.Context,
 		bloodRequestID uuid.UUID,
 	) (int64, error)
-
-	UpdateDistance(
-		ctx context.Context,
-		id uuid.UUID,
-		distanceKM float64,
-	) error
 
 	GetByDonorID(
 		ctx context.Context,

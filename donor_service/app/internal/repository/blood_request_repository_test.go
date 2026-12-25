@@ -22,7 +22,7 @@ func TestBloodRequestRepository_CreateMatches_IsIdempotent(t *testing.T) {
 	donors := []entity.DonorProfile{{ID: uuid.New()}, {ID: uuid.New()}}
 
 	require.NoError(t, repo.CreateMatches(ctx, req.ID, donors[:1]))
-	require.NoError(t, NewDonorMatchRepository(db).UpdateStatus(ctx, mustMatches(t, repo, req.ID)[0].ID, "accepted"))
+	require.NoError(t, NewDonorMatchRepository(db).UpdateStatus(ctx, mustMatches(t, repo, req.ID)[0].ID, "matched", "accepted"))
 	require.NoError(t, repo.CreateMatches(ctx, req.ID, donors))
 
 	statuses := map[uuid.UUID]string{}
@@ -46,7 +46,7 @@ func TestDonorMatchRepository_GetByDonorID_HidesMatchesNotInvited(t *testing.T) 
 	require.NoError(t, err)
 	assert.Empty(t, visible)
 
-	require.NoError(t, matchRepo.UpdateStatus(ctx, mustMatches(t, bloodReqRepo, req.ID)[0].ID, "invited"))
+	require.NoError(t, matchRepo.UpdateStatus(ctx, mustMatches(t, bloodReqRepo, req.ID)[0].ID, "matched", "invited"))
 
 	visible, err = matchRepo.GetByDonorID(ctx, donorID)
 	require.NoError(t, err)

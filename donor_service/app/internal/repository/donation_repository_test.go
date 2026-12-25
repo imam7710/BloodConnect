@@ -220,3 +220,38 @@ func TestDonationRepository_Complete_Concurrent(t *testing.T) {
 		require.Equal(t, "completed", requestStatus(t, db, req.ID))
 	}
 }
+
+func TestDonationRepository_Create(t *testing.T) {
+	db := openTestDB(t)
+	repo := NewDonationRepository(db)
+	newDonation := func(bloodRequestID uuid.UUID) *entity.Donation {
+		return &entity.Donation{
+			ID:             uuid.New(),
+			BloodRequestID: bloodRequestID,
+			DonorID:        uuid.New(),
+			DonorMatchID:   uuid.New(),
+			Status:         "pending",
+		}
+	}
+
+	t.Run("one donation per match, also when called at the same time", func(t *testing.T) {
+		req := createBloodRequest(t, db, 1, "pending")
+		first := newDonation(req.ID)
+		second := *first
+		second.ID = uuid.New()
+
+		errs := make([]error, 2)
+		var wg sync.WaitGroup
+		for i, donation := range []*entity.Donation{first, &second} {
+			wg.Go(func() { errs[i] = repo.Create(context.Background(), donation) })
+		}
+		wg.Wait()
+
+		assert.ElementsMatch(t, []error{nil, domain.ErrDonationExists}, errs)
+	})
+
+	t.Run("cancelled request", func(t *testing.T) {
+		req := createBloodRequest(t, db, 1, "cancelled")
+		assert.ErrorIs(t, repo.Create(context.Background(), newDonation(req.ID)), domain.ErrBloodReqCancelled)
+	})
+}
