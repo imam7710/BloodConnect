@@ -1,0 +1,72 @@
+@import "tailwindcss";
+
+/* Only the colors below exist. Tailwind's default palette and shadows are switched off. */
+@theme {
+  --color-*: initial;
+  --color-canvas: #fafaf9;
+  --color-surface: #ffffff;
+  --color-line: #e7e5e4;
+  --color-ink: #18181b;
+  --color-muted: #57534e;
+  --color-crimson: #b91c1c;
+  --color-crimson-hover: #991b1b;
+  --color-success: #15803d;
+  --color-success-tint: #f0fdf4;
+  --color-warning: #b45309;
+  --color-warning-tint: #fffbeb;
+  --color-neutral: #52525b;
+  --color-neutral-tint: #f4f4f5;
+
+  --shadow-*: initial;
+  --radius-*: initial;
+  --radius-control: 4px;
+
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+
+  --animate-pulse-slow: pulse-slow 1.6s ease-in-out infinite;
+
+  @keyframes pulse-slow {
+    50% {
+      opacity: 0.45;
+    }
+  }
+}
+
+@layer base {
+  body {
+    @apply bg-canvas text-ink font-sans text-sm antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  button:not(:disabled),
+  [role="button"] {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+}
+
+/* Blood types, distances, times and IDs. */
+@utility data {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
