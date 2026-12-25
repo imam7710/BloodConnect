@@ -347,7 +347,7 @@ func TestDonorMatchUsecase_Invite_UpdateStatusError(t *testing.T) {
 			ID:             matchID,
 			BloodRequestID: bloodRequestID,
 			DonorID:        donorID,
-			Status:         "pending",
+			Status:         "matched",
 		}, nil).
 		Once()
 
@@ -375,7 +375,7 @@ func TestDonorMatchUsecase_Invite_Success(t *testing.T) {
 		ID:             matchID,
 		BloodRequestID: bloodRequestID,
 		DonorID:        donorID,
-		Status:         "pending",
+		Status:         "matched",
 	}
 
 	bloodReqRepo.

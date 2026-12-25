@@ -54,7 +54,7 @@ func (r *donorProfileRepository) Update(ctx context.Context, req *entity.DonorPr
 func (r *donorProfileRepository) Search(ctx context.Context, bloodType, city string) ([]entity.DonorProfile, error) {
 	var profiles []entity.DonorProfile
 
-	query := r.db.WithContext(ctx).Model(&entity.DonorProfile{})
+	query := r.db.WithContext(ctx).Where("is_available = ?", true)
 	if bloodType != "" {
 		query = query.Where("blood_type ILIKE ?", bloodType)
 	}
