@@ -94,6 +94,10 @@ func NotFound(c *echo.Context, msg string) error {
 	return Error(c, 404, "NOT_FOUND", msg, nil)
 }
 
+func Conflict(c *echo.Context, msg string) error {
+	return Error(c, 409, "CONFLICT", msg, nil)
+}
+
 func Unprocessable(c *echo.Context, msg string) error {
 	return Error(c, 422, "UNPROCESSABLE_CONTENT", msg, nil)
 }

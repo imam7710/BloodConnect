@@ -23,7 +23,7 @@ func NewDonationHandler(
 
 // Create godoc
 // @Summary Create donation
-// @Description Create a pending donation from an accepted donor match
+// @Description Create a pending donation from an accepted donor match that has none. Accepting an invitation already creates one.
 // @Tags Donations
 // @Accept json
 // @Produce json
@@ -33,6 +33,7 @@ func NewDonationHandler(
 // @Failure 400 {object} dto.ErrorResponse "Bad Request"
 // @Failure 401 {object} dto.ErrorResponse "Unauthorized"
 // @Failure 404 {object} dto.ErrorResponse "Not Found"
+// @Failure 409 {object} dto.ErrorResponse "Conflict"
 // @Failure 500 {object} dto.ErrorResponse "Internal Server Error"
 // @Router /donations [post]
 func (h *DonationHandler) Create(
@@ -77,8 +78,12 @@ func (h *DonationHandler) Create(
 		case errors.Is(err, domain.ErrDonorMatchNotFound):
 			return helper.NotFound(c, err.Error())
 
-		case errors.Is(err, domain.ErrDonorMatchNotAccepted):
+		case errors.Is(err, domain.ErrDonorMatchNotAccepted),
+			errors.Is(err, domain.ErrBloodReqCancelled):
 			return helper.BadRequest(c, err.Error())
+
+		case errors.Is(err, domain.ErrDonationExists):
+			return helper.Conflict(c, err.Error())
 
 		default:
 			return err

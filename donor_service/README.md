@@ -42,8 +42,8 @@ All endpoints below start with `/api/v1` and need `Authorization: Bearer <token>
 | GET | `/donor-matches/` | List invitations for the logged-in donor. |
 | PATCH | `/donor-matches/:id/accept` | Accept an invitation. Creates a pending donation. |
 | PATCH | `/donor-matches/:id/decline` | Decline an invitation. |
-| GET | `/donor-matches/:id/route` | Distance and travel time from donor to hospital. |
-| POST | `/donations` | Create a donation from an accepted match. |
+| GET | `/donor-matches/:id/route` | Distance, travel time and line of the route from donor to hospital. Only for the invited donor. |
+| POST | `/donations` | Create a donation for an accepted match that has none. |
 | GET | `/donations` | List donations for your blood requests. |
 | PATCH | `/donations/:id/complete` | Confirm a donation. |
 | GET | `/hospitals?city=` | Search hospitals in a city. |
@@ -53,6 +53,8 @@ All endpoints below start with `/api/v1` and need `Authorization: Bearer <token>
 ## Behavior
 
 * **Matching job:** Every hour, the service searches for new donors for all pending requests. A run is skipped while the previous one is still going, and a donor is matched to a request at most once.
+* **Accepting an invitation:** The match, its distance and its pending donation are saved in one transaction. Accepting fails when the request is cancelled or completed, or when enough donors have accepted. Accepting needs a route from Geoapify, so it changes nothing while Geoapify is down.
+* **Route:** `geometry` is a GeoJSON `MultiLineString`, with longitude before latitude.
 * **Completing a donation:** The donation and its blood request change in one transaction. The request becomes `completed` once the number of matches with a completed donation reaches `quantity`.
 * **External calls:** Each attempt has a 5-second timeout. Network errors and `5xx` responses are retried up to 2 times. If the call still fails, the API returns `502`, or `504` on a timeout. `POST /blood-requests` still succeeds when the donor search fails, and the hourly job searches again.
 * **Shutdown:** On `SIGTERM`, the service finishes open requests and stops the running job before it exits.

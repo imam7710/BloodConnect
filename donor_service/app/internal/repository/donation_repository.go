@@ -29,10 +29,37 @@ func (r *donationRepository) Create(
 	ctx context.Context,
 	donation *entity.Donation,
 ) error {
-	return r.db.
-		WithContext(ctx).
-		Create(donation).
-		Error
+	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		// Two calls for the same match take turns on its blood request, so the
+		// second one sees the donation made by the first.
+		var bloodReq entity.BloodRequest
+		if err := tx.
+			Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("id = ?", donation.BloodRequestID).
+			First(&bloodReq).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return domain.ErrBloodReqNotFound
+			}
+			return err
+		}
+
+		if bloodReq.Status == "cancelled" {
+			return domain.ErrBloodReqCancelled
+		}
+
+		var existing int64
+		if err := tx.
+			Model(&entity.Donation{}).
+			Where("donor_match_id = ?", donation.DonorMatchID).
+			Count(&existing).Error; err != nil {
+			return err
+		}
+		if existing > 0 {
+			return domain.ErrDonationExists
+		}
+
+		return tx.Create(donation).Error
+	})
 }
 
 func (r *donationRepository) FindOne(

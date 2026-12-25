@@ -23,6 +23,7 @@ Yang dites:
 1. Invite
    - Blood request gagal ditemukan / repository error
    - Requester bukan pemilik blood request
+   - Permintaan sudah dibatalkan / selesai
    - Donor match gagal ditemukan
    - Donor match sudah accepted / declined
    - Donor sudah pernah di-invite
@@ -38,15 +39,13 @@ Yang dites:
    - Jumlah accepted donor sudah mencapai quantity
    - Gagal mengambil donor profile dari user-service
    - Gagal mengambil route dari Geoapify
-   - Gagal update distance
-   - Gagal update status menjadi accepted
-   - Gagal auto-create donation
+   - Permintaan sudah dibatalkan / selesai
+   - Repository gagal menyimpan accept
    - Berhasil accept:
      * quantity masih tersedia
      * route Geoapify berhasil
      * distance meter dikonversi ke KM
-     * donor match menjadi accepted
-     * donation otomatis dibuat dengan status pending
+     * status, distance, dan donation disimpan repository dalam satu transaksi
 
 3. Decline
    - Donor match tidak ditemukan
@@ -60,7 +59,7 @@ Yang dites:
    - Berhasil mengambil donor matches milik requester
 
 Catatan:
-MockDonationRepository, MockDonorMatchRepository, dan MockBloodRequestRepository
+MockDonorMatchRepository dan MockBloodRequestRepository
 direuse dari donation_usecase_test.go karena berada di package usecase yang sama.
 */
 
@@ -143,23 +142,25 @@ func newDonorMatchUsecaseForTest() (
 	*MockBloodRequestRepository,
 	*MockUserServiceHttpRepo,
 	*MockGeoapifyRepository,
-	*MockDonationRepository,
 ) {
 	donorMatchRepo := new(MockDonorMatchRepository)
 	bloodReqRepo := new(MockBloodRequestRepository)
 	userServiceRepo := new(MockUserServiceHttpRepo)
 	geoapifyRepo := new(MockGeoapifyRepository)
-	donationRepo := new(MockDonationRepository)
 
 	uc := NewDonorMatchUsecase(
 		donorMatchRepo,
 		bloodReqRepo,
 		userServiceRepo,
 		geoapifyRepo,
-		donationRepo,
 	)
 
-	return uc, donorMatchRepo, bloodReqRepo, userServiceRepo, geoapifyRepo, donationRepo
+	return uc, donorMatchRepo, bloodReqRepo, userServiceRepo, geoapifyRepo
+}
+
+var closedRequestErrors = map[string]error{
+	"cancelled": domain.ErrBloodReqCancelled,
+	"completed": domain.ErrBloodRequestFulfilled,
 }
 
 // ============================================================
@@ -169,7 +170,7 @@ func newDonorMatchUsecaseForTest() (
 // Test ketika blood request tidak berhasil diambil.
 // Proses harus langsung berhenti dan donor match tidak boleh diakses.
 func TestDonorMatchUsecase_Invite_BloodRequestError(t *testing.T) {
-	uc, donorMatchRepo, bloodReqRepo, _, _, _ := newDonorMatchUsecaseForTest()
+	uc, donorMatchRepo, bloodReqRepo, _, _ := newDonorMatchUsecaseForTest()
 
 	requesterID := uuid.New()
 	bloodRequestID := uuid.New()
@@ -192,7 +193,7 @@ func TestDonorMatchUsecase_Invite_BloodRequestError(t *testing.T) {
 
 // Test requester tidak boleh invite donor ke blood request milik requester lain.
 func TestDonorMatchUsecase_Invite_Forbidden(t *testing.T) {
-	uc, donorMatchRepo, bloodReqRepo, _, _, _ := newDonorMatchUsecaseForTest()
+	uc, donorMatchRepo, bloodReqRepo, _, _ := newDonorMatchUsecaseForTest()
 
 	requesterID := uuid.New()
 	otherRequesterID := uuid.New()
@@ -215,9 +216,32 @@ func TestDonorMatchUsecase_Invite_Forbidden(t *testing.T) {
 	donorMatchRepo.AssertNotCalled(t, "GetByBloodRequestAndDonor")
 }
 
+// Test permintaan yang sudah dibatalkan atau selesai tidak bisa mengundang donor.
+func TestDonorMatchUsecase_Invite_RequestClosed(t *testing.T) {
+	for status, expectedErr := range closedRequestErrors {
+		t.Run(status, func(t *testing.T) {
+			uc, donorMatchRepo, bloodReqRepo, _, _ := newDonorMatchUsecaseForTest()
+
+			requesterID := uuid.New()
+			bloodRequestID := uuid.New()
+
+			bloodReqRepo.
+				On("FindOne", mock.Anything, requesterID, bloodRequestID).
+				Return(&entity.BloodRequest{ID: bloodRequestID, RequesterID: requesterID, Status: status}, nil).
+				Once()
+
+			result, err := uc.Invite(context.Background(), requesterID, bloodRequestID, uuid.New())
+
+			assert.Nil(t, result)
+			assert.ErrorIs(t, err, expectedErr)
+			donorMatchRepo.AssertNotCalled(t, "UpdateStatus")
+		})
+	}
+}
+
 // Test ketika donor match gagal diambil dari repository.
 func TestDonorMatchUsecase_Invite_DonorMatchError(t *testing.T) {
-	uc, donorMatchRepo, bloodReqRepo, _, _, _ := newDonorMatchUsecaseForTest()
+	uc, donorMatchRepo, bloodReqRepo, _, _ := newDonorMatchUsecaseForTest()
 
 	requesterID := uuid.New()
 	bloodRequestID := uuid.New()
@@ -249,7 +273,7 @@ func TestDonorMatchUsecase_Invite_InvalidStatus(t *testing.T) {
 
 	for _, status := range statuses {
 		t.Run(status, func(t *testing.T) {
-			uc, donorMatchRepo, bloodReqRepo, _, _, _ := newDonorMatchUsecaseForTest()
+			uc, donorMatchRepo, bloodReqRepo, _, _ := newDonorMatchUsecaseForTest()
 
 			requesterID := uuid.New()
 			bloodRequestID := uuid.New()
@@ -286,7 +310,7 @@ func TestDonorMatchUsecase_Invite_InvalidStatus(t *testing.T) {
 // Test donor yang sebelumnya sudah berstatus invited cukup dikembalikan.
 // Repository tidak perlu update status lagi.
 func TestDonorMatchUsecase_Invite_AlreadyInvited(t *testing.T) {
-	uc, donorMatchRepo, bloodReqRepo, _, _, _ := newDonorMatchUsecaseForTest()
+	uc, donorMatchRepo, bloodReqRepo, _, _ := newDonorMatchUsecaseForTest()
 
 	requesterID := uuid.New()
 	bloodRequestID := uuid.New()
@@ -325,7 +349,7 @@ func TestDonorMatchUsecase_Invite_AlreadyInvited(t *testing.T) {
 
 // Test error repository ketika status donor match gagal diubah menjadi invited.
 func TestDonorMatchUsecase_Invite_UpdateStatusError(t *testing.T) {
-	uc, donorMatchRepo, bloodReqRepo, _, _, _ := newDonorMatchUsecaseForTest()
+	uc, donorMatchRepo, bloodReqRepo, _, _ := newDonorMatchUsecaseForTest()
 
 	requesterID := uuid.New()
 	bloodRequestID := uuid.New()
@@ -352,7 +376,7 @@ func TestDonorMatchUsecase_Invite_UpdateStatusError(t *testing.T) {
 		Once()
 
 	donorMatchRepo.
-		On("UpdateStatus", mock.Anything, matchID, "invited").
+		On("UpdateStatus", mock.Anything, matchID, "matched", "invited").
 		Return(expectedErr).
 		Once()
 
@@ -364,7 +388,7 @@ func TestDonorMatchUsecase_Invite_UpdateStatusError(t *testing.T) {
 
 // Test requester berhasil mengubah donor match dari pending menjadi invited.
 func TestDonorMatchUsecase_Invite_Success(t *testing.T) {
-	uc, donorMatchRepo, bloodReqRepo, _, _, _ := newDonorMatchUsecaseForTest()
+	uc, donorMatchRepo, bloodReqRepo, _, _ := newDonorMatchUsecaseForTest()
 
 	requesterID := uuid.New()
 	bloodRequestID := uuid.New()
@@ -392,7 +416,7 @@ func TestDonorMatchUsecase_Invite_Success(t *testing.T) {
 		Once()
 
 	donorMatchRepo.
-		On("UpdateStatus", mock.Anything, matchID, "invited").
+		On("UpdateStatus", mock.Anything, matchID, "matched", "invited").
 		Return(nil).
 		Once()
 
@@ -411,7 +435,7 @@ func TestDonorMatchUsecase_Invite_Success(t *testing.T) {
 
 // Test ketika donor match tidak ditemukan / repository mengembalikan error.
 func TestDonorMatchUsecase_Accept_DonorMatchError(t *testing.T) {
-	uc, donorMatchRepo, bloodReqRepo, _, _, donationRepo := newDonorMatchUsecaseForTest()
+	uc, donorMatchRepo, bloodReqRepo, _, _ := newDonorMatchUsecaseForTest()
 
 	donorID := uuid.New()
 	matchID := uuid.New()
@@ -428,12 +452,11 @@ func TestDonorMatchUsecase_Accept_DonorMatchError(t *testing.T) {
 	assert.ErrorIs(t, err, expectedErr)
 
 	bloodReqRepo.AssertNotCalled(t, "GetById")
-	donationRepo.AssertNotCalled(t, "Create")
 }
 
 // Test hanya donor pemilik donor match yang boleh accept.
 func TestDonorMatchUsecase_Accept_Forbidden(t *testing.T) {
-	uc, donorMatchRepo, bloodReqRepo, _, _, donationRepo := newDonorMatchUsecaseForTest()
+	uc, donorMatchRepo, bloodReqRepo, _, _ := newDonorMatchUsecaseForTest()
 
 	loggedInDonorID := uuid.New()
 	ownerDonorID := uuid.New()
@@ -454,12 +477,11 @@ func TestDonorMatchUsecase_Accept_Forbidden(t *testing.T) {
 	assert.ErrorIs(t, err, domain.ErrForbidden)
 
 	bloodReqRepo.AssertNotCalled(t, "GetById")
-	donationRepo.AssertNotCalled(t, "Create")
 }
 
 // Test hanya donor match berstatus invited yang boleh di-accept.
 func TestDonorMatchUsecase_Accept_InvalidStatus(t *testing.T) {
-	uc, donorMatchRepo, bloodReqRepo, _, _, donationRepo := newDonorMatchUsecaseForTest()
+	uc, donorMatchRepo, bloodReqRepo, _, _ := newDonorMatchUsecaseForTest()
 
 	donorID := uuid.New()
 	matchID := uuid.New()
@@ -479,12 +501,11 @@ func TestDonorMatchUsecase_Accept_InvalidStatus(t *testing.T) {
 	assert.ErrorIs(t, err, domain.ErrInvalidMatchStatus)
 
 	bloodReqRepo.AssertNotCalled(t, "GetById")
-	donationRepo.AssertNotCalled(t, "Create")
 }
 
 // Test ketika blood request gagal diambil.
 func TestDonorMatchUsecase_Accept_BloodRequestError(t *testing.T) {
-	uc, donorMatchRepo, bloodReqRepo, _, _, donationRepo := newDonorMatchUsecaseForTest()
+	uc, donorMatchRepo, bloodReqRepo, _, _ := newDonorMatchUsecaseForTest()
 
 	donorID := uuid.New()
 	matchID := uuid.New()
@@ -512,12 +533,11 @@ func TestDonorMatchUsecase_Accept_BloodRequestError(t *testing.T) {
 	assert.ErrorIs(t, err, expectedErr)
 
 	donorMatchRepo.AssertNotCalled(t, "CountAccepted")
-	donationRepo.AssertNotCalled(t, "Create")
 }
 
 // Test error ketika repository gagal menghitung jumlah donor accepted.
 func TestDonorMatchUsecase_Accept_CountAcceptedError(t *testing.T) {
-	uc, donorMatchRepo, bloodReqRepo, _, _, donationRepo := newDonorMatchUsecaseForTest()
+	uc, donorMatchRepo, bloodReqRepo, _, _ := newDonorMatchUsecaseForTest()
 
 	donorID := uuid.New()
 	matchID := uuid.New()
@@ -552,14 +572,13 @@ func TestDonorMatchUsecase_Accept_CountAcceptedError(t *testing.T) {
 	assert.Nil(t, result)
 	assert.ErrorIs(t, err, expectedErr)
 
-	donationRepo.AssertNotCalled(t, "Create")
 }
 
 // Test quantity = 2 dan acceptedCount = 2.
 // Donor berikutnya harus ditolak dengan ErrBloodRequestFulfilled.
-// Update distance, update status, dan create donation tidak boleh dijalankan.
+// Route Geoapify dan perubahan data tidak boleh dijalankan.
 func TestDonorMatchUsecase_Accept_BloodRequestFulfilled(t *testing.T) {
-	uc, donorMatchRepo, bloodReqRepo, userServiceRepo, geoapifyRepo, donationRepo := newDonorMatchUsecaseForTest()
+	uc, donorMatchRepo, bloodReqRepo, userServiceRepo, geoapifyRepo := newDonorMatchUsecaseForTest()
 
 	donorID := uuid.New()
 	matchID := uuid.New()
@@ -595,14 +614,12 @@ func TestDonorMatchUsecase_Accept_BloodRequestFulfilled(t *testing.T) {
 
 	userServiceRepo.AssertNotCalled(t, "GetDonorProfile")
 	geoapifyRepo.AssertNotCalled(t, "GetGeoapifyRoute")
-	donorMatchRepo.AssertNotCalled(t, "UpdateDistance")
-	donorMatchRepo.AssertNotCalled(t, "UpdateStatus")
-	donationRepo.AssertNotCalled(t, "Create")
+	donorMatchRepo.AssertNotCalled(t, "Accept")
 }
 
 // Test error ketika donor profile gagal diambil dari user-service.
 func TestDonorMatchUsecase_Accept_DonorProfileError(t *testing.T) {
-	uc, donorMatchRepo, bloodReqRepo, userServiceRepo, _, donationRepo := newDonorMatchUsecaseForTest()
+	uc, donorMatchRepo, bloodReqRepo, userServiceRepo, _ := newDonorMatchUsecaseForTest()
 
 	donorID := uuid.New()
 	matchID := uuid.New()
@@ -642,12 +659,11 @@ func TestDonorMatchUsecase_Accept_DonorProfileError(t *testing.T) {
 	assert.Nil(t, result)
 	assert.ErrorIs(t, err, expectedErr)
 
-	donationRepo.AssertNotCalled(t, "Create")
 }
 
 // Test error dari Geoapify harus diteruskan oleh usecase.
 func TestDonorMatchUsecase_Accept_GeoapifyError(t *testing.T) {
-	uc, donorMatchRepo, bloodReqRepo, userServiceRepo, geoapifyRepo, donationRepo := newDonorMatchUsecaseForTest()
+	uc, donorMatchRepo, bloodReqRepo, userServiceRepo, geoapifyRepo := newDonorMatchUsecaseForTest()
 
 	donorID := uuid.New()
 	matchID := uuid.New()
@@ -702,18 +718,18 @@ func TestDonorMatchUsecase_Accept_GeoapifyError(t *testing.T) {
 	assert.Nil(t, result)
 	assert.ErrorIs(t, err, expectedErr)
 
-	donorMatchRepo.AssertNotCalled(t, "UpdateDistance")
-	donationRepo.AssertNotCalled(t, "Create")
+	donorMatchRepo.AssertNotCalled(t, "Accept")
 }
 
-// Test error repository ketika distance gagal disimpan.
-func TestDonorMatchUsecase_Accept_UpdateDistanceError(t *testing.T) {
-	uc, donorMatchRepo, bloodReqRepo, userServiceRepo, geoapifyRepo, donationRepo := newDonorMatchUsecaseForTest()
+// Test error repository saat menyimpan accept harus diteruskan, misalnya karena
+// donor lain lebih dulu mengisi kuota.
+func TestDonorMatchUsecase_Accept_RepositoryError(t *testing.T) {
+	uc, donorMatchRepo, bloodReqRepo, userServiceRepo, geoapifyRepo := newDonorMatchUsecaseForTest()
 
 	donorID := uuid.New()
 	matchID := uuid.New()
 	bloodRequestID := uuid.New()
-	expectedErr := errors.New("update distance error")
+	expectedErr := domain.ErrBloodRequestFulfilled
 
 	donorMatchRepo.
 		On("GetByID", mock.Anything, matchID).
@@ -758,8 +774,8 @@ func TestDonorMatchUsecase_Accept_UpdateDistanceError(t *testing.T) {
 		Once()
 
 	donorMatchRepo.
-		On("UpdateDistance", mock.Anything, matchID, float64(10)).
-		Return(expectedErr).
+		On("Accept", mock.Anything, matchID, float64(10)).
+		Return(nil, expectedErr).
 		Once()
 
 	result, err := uc.Accept(context.Background(), donorID, matchID)
@@ -767,172 +783,53 @@ func TestDonorMatchUsecase_Accept_UpdateDistanceError(t *testing.T) {
 	assert.Nil(t, result)
 	assert.ErrorIs(t, err, expectedErr)
 
-	donorMatchRepo.AssertNotCalled(t, "UpdateStatus")
-	donationRepo.AssertNotCalled(t, "Create")
+	donorMatchRepo.AssertExpectations(t)
 }
 
-// Test error repository ketika status donor match gagal menjadi accepted.
-func TestDonorMatchUsecase_Accept_UpdateStatusError(t *testing.T) {
-	uc, donorMatchRepo, bloodReqRepo, userServiceRepo, geoapifyRepo, donationRepo := newDonorMatchUsecaseForTest()
+// Test permintaan yang sudah dibatalkan atau selesai tidak bisa di-accept.
+func TestDonorMatchUsecase_Accept_RequestClosed(t *testing.T) {
+	for status, expectedErr := range closedRequestErrors {
+		t.Run(status, func(t *testing.T) {
+			uc, donorMatchRepo, bloodReqRepo, _, geoapifyRepo := newDonorMatchUsecaseForTest()
 
-	donorID := uuid.New()
-	matchID := uuid.New()
-	bloodRequestID := uuid.New()
-	expectedErr := errors.New("update status error")
+			donorID := uuid.New()
+			matchID := uuid.New()
+			bloodRequestID := uuid.New()
 
-	donorMatchRepo.
-		On("GetByID", mock.Anything, matchID).
-		Return(&entity.DonorMatch{
-			ID:             matchID,
-			DonorID:        donorID,
-			BloodRequestID: bloodRequestID,
-			Status:         "invited",
-		}, nil).
-		Once()
+			donorMatchRepo.
+				On("GetByID", mock.Anything, matchID).
+				Return(&entity.DonorMatch{
+					ID:             matchID,
+					DonorID:        donorID,
+					BloodRequestID: bloodRequestID,
+					Status:         "invited",
+				}, nil).
+				Once()
 
-	bloodReqRepo.
-		On("GetById", mock.Anything, bloodRequestID).
-		Return(&entity.BloodRequest{
-			ID:        bloodRequestID,
-			Quantity:  2,
-			Latitude:  -6.2,
-			Longitude: 106.8,
-		}, nil).
-		Once()
+			bloodReqRepo.
+				On("GetById", mock.Anything, bloodRequestID).
+				Return(&entity.BloodRequest{ID: bloodRequestID, Quantity: 2, Status: status}, nil).
+				Once()
 
-	donorMatchRepo.
-		On("CountAccepted", mock.Anything, bloodRequestID).
-		Return(int64(1), nil).
-		Once()
+			result, err := uc.Accept(context.Background(), donorID, matchID)
 
-	userServiceRepo.
-		On("GetDonorProfile", mock.Anything, donorID).
-		Return(&entity.DonorProfile{
-			ID:        donorID,
-			Latitude:  -6.3,
-			Longitude: 106.9,
-		}, nil).
-		Once()
+			assert.Nil(t, result)
+			assert.ErrorIs(t, err, expectedErr)
 
-	geoapifyRepo.
-		On("GetGeoapifyRoute", mock.Anything, mock.Anything).
-		Return(&domain.GeoapifyRoute{
-			Distance:      10000,
-			DistanceUnits: "meters",
-		}, nil).
-		Once()
-
-	donorMatchRepo.
-		On("UpdateDistance", mock.Anything, matchID, float64(10)).
-		Return(nil).
-		Once()
-
-	donorMatchRepo.
-		On("UpdateStatus", mock.Anything, matchID, "accepted").
-		Return(expectedErr).
-		Once()
-
-	result, err := uc.Accept(context.Background(), donorID, matchID)
-
-	assert.Nil(t, result)
-	assert.ErrorIs(t, err, expectedErr)
-
-	donationRepo.AssertNotCalled(t, "Create")
-}
-
-// Test error saat auto-create donation.
-// Pada implementasi sekarang, update distance dan status terjadi sebelum create donation.
-func TestDonorMatchUsecase_Accept_DonationCreateError(t *testing.T) {
-	uc, donorMatchRepo, bloodReqRepo, userServiceRepo, geoapifyRepo, donationRepo := newDonorMatchUsecaseForTest()
-
-	donorID := uuid.New()
-	matchID := uuid.New()
-	bloodRequestID := uuid.New()
-	expectedErr := errors.New("create donation error")
-
-	donorMatchRepo.
-		On("GetByID", mock.Anything, matchID).
-		Return(&entity.DonorMatch{
-			ID:             matchID,
-			DonorID:        donorID,
-			BloodRequestID: bloodRequestID,
-			Status:         "invited",
-		}, nil).
-		Once()
-
-	bloodReqRepo.
-		On("GetById", mock.Anything, bloodRequestID).
-		Return(&entity.BloodRequest{
-			ID:        bloodRequestID,
-			Quantity:  2,
-			Latitude:  -6.2,
-			Longitude: 106.8,
-		}, nil).
-		Once()
-
-	donorMatchRepo.
-		On("CountAccepted", mock.Anything, bloodRequestID).
-		Return(int64(1), nil).
-		Once()
-
-	userServiceRepo.
-		On("GetDonorProfile", mock.Anything, donorID).
-		Return(&entity.DonorProfile{
-			ID:        donorID,
-			Latitude:  -6.3,
-			Longitude: 106.9,
-		}, nil).
-		Once()
-
-	geoapifyRepo.
-		On("GetGeoapifyRoute", mock.Anything, mock.Anything).
-		Return(&domain.GeoapifyRoute{
-			Distance:      10000,
-			DistanceUnits: "meters",
-		}, nil).
-		Once()
-
-	donorMatchRepo.
-		On("UpdateDistance", mock.Anything, matchID, float64(10)).
-		Return(nil).
-		Once()
-
-	donorMatchRepo.
-		On("UpdateStatus", mock.Anything, matchID, "accepted").
-		Return(nil).
-		Once()
-
-	donationRepo.
-		On(
-			"Create",
-			mock.Anything,
-			mock.MatchedBy(func(donation *entity.Donation) bool {
-				return donation.BloodRequestID == bloodRequestID &&
-					donation.DonorID == donorID &&
-					donation.DonorMatchID == matchID &&
-					donation.Status == "pending"
-			}),
-		).
-		Return(expectedErr).
-		Once()
-
-	result, err := uc.Accept(context.Background(), donorID, matchID)
-
-	assert.Nil(t, result)
-	assert.ErrorIs(t, err, expectedErr)
-
-	donationRepo.AssertExpectations(t)
+			geoapifyRepo.AssertNotCalled(t, "GetGeoapifyRoute")
+			donorMatchRepo.AssertNotCalled(t, "Accept")
+		})
+	}
 }
 
 // Test quantity = 2 dan acceptedCount = 1.
 // Donor kedua masih boleh accept.
 // Test juga memastikan:
 // - Geoapify route dipanggil
-// - distance 12500 meter diubah menjadi 12.5 KM
-// - status menjadi accepted
-// - donation pending otomatis dibuat.
+// - distance 12500 meter diubah menjadi 12.5 KM, apa pun huruf besar satuannya
+// - perubahan disimpan lewat satu panggilan repository.
 func TestDonorMatchUsecase_Accept_Success(t *testing.T) {
-	uc, donorMatchRepo, bloodReqRepo, userServiceRepo, geoapifyRepo, donationRepo := newDonorMatchUsecaseForTest()
+	uc, donorMatchRepo, bloodReqRepo, userServiceRepo, geoapifyRepo := newDonorMatchUsecaseForTest()
 
 	donorID := uuid.New()
 	matchID := uuid.New()
@@ -987,35 +884,15 @@ func TestDonorMatchUsecase_Accept_Success(t *testing.T) {
 		).
 		Return(&domain.GeoapifyRoute{
 			Distance:      12500,
-			DistanceUnits: "meters",
+			DistanceUnits: "Meters",
 			Time:          900,
 			Mode:          "drive",
 		}, nil).
 		Once()
 
 	donorMatchRepo.
-		On("UpdateDistance", mock.Anything, matchID, float64(12.5)).
-		Return(nil).
-		Once()
-
-	donorMatchRepo.
-		On("UpdateStatus", mock.Anything, matchID, "accepted").
-		Return(nil).
-		Once()
-
-	donationRepo.
-		On(
-			"Create",
-			mock.Anything,
-			mock.MatchedBy(func(donation *entity.Donation) bool {
-				return donation.ID != uuid.Nil &&
-					donation.BloodRequestID == bloodRequestID &&
-					donation.DonorID == donorID &&
-					donation.DonorMatchID == matchID &&
-					donation.Status == "pending"
-			}),
-		).
-		Return(nil).
+		On("Accept", mock.Anything, matchID, float64(12.5)).
+		Return(&entity.DonorMatch{ID: matchID, Status: "accepted", DistanceKM: 12.5}, nil).
 		Once()
 
 	result, err := uc.Accept(context.Background(), donorID, matchID)
@@ -1030,7 +907,6 @@ func TestDonorMatchUsecase_Accept_Success(t *testing.T) {
 	bloodReqRepo.AssertExpectations(t)
 	userServiceRepo.AssertExpectations(t)
 	geoapifyRepo.AssertExpectations(t)
-	donationRepo.AssertExpectations(t)
 }
 
 // ============================================================
@@ -1039,7 +915,7 @@ func TestDonorMatchUsecase_Accept_Success(t *testing.T) {
 
 // Test ketika donor match tidak ditemukan.
 func TestDonorMatchUsecase_Decline_DonorMatchError(t *testing.T) {
-	uc, donorMatchRepo, _, _, _, _ := newDonorMatchUsecaseForTest()
+	uc, donorMatchRepo, _, _, _ := newDonorMatchUsecaseForTest()
 
 	donorID := uuid.New()
 	matchID := uuid.New()
@@ -1058,7 +934,7 @@ func TestDonorMatchUsecase_Decline_DonorMatchError(t *testing.T) {
 
 // Test hanya donor pemilik donor match yang boleh decline invitation.
 func TestDonorMatchUsecase_Decline_Forbidden(t *testing.T) {
-	uc, donorMatchRepo, _, _, _, _ := newDonorMatchUsecaseForTest()
+	uc, donorMatchRepo, _, _, _ := newDonorMatchUsecaseForTest()
 
 	loggedInDonorID := uuid.New()
 	ownerDonorID := uuid.New()
@@ -1083,7 +959,7 @@ func TestDonorMatchUsecase_Decline_Forbidden(t *testing.T) {
 
 // Test hanya status invited yang boleh di-decline.
 func TestDonorMatchUsecase_Decline_InvalidStatus(t *testing.T) {
-	uc, donorMatchRepo, _, _, _, _ := newDonorMatchUsecaseForTest()
+	uc, donorMatchRepo, _, _, _ := newDonorMatchUsecaseForTest()
 
 	donorID := uuid.New()
 	matchID := uuid.New()
@@ -1107,7 +983,7 @@ func TestDonorMatchUsecase_Decline_InvalidStatus(t *testing.T) {
 
 // Test error repository ketika status gagal diubah menjadi declined.
 func TestDonorMatchUsecase_Decline_UpdateStatusError(t *testing.T) {
-	uc, donorMatchRepo, _, _, _, _ := newDonorMatchUsecaseForTest()
+	uc, donorMatchRepo, _, _, _ := newDonorMatchUsecaseForTest()
 
 	donorID := uuid.New()
 	matchID := uuid.New()
@@ -1123,7 +999,7 @@ func TestDonorMatchUsecase_Decline_UpdateStatusError(t *testing.T) {
 		Once()
 
 	donorMatchRepo.
-		On("UpdateStatus", mock.Anything, matchID, "declined").
+		On("UpdateStatus", mock.Anything, matchID, "invited", "declined").
 		Return(expectedErr).
 		Once()
 
@@ -1135,7 +1011,7 @@ func TestDonorMatchUsecase_Decline_UpdateStatusError(t *testing.T) {
 
 // Test invitation berhasil di-decline dan status donor match berubah menjadi declined.
 func TestDonorMatchUsecase_Decline_Success(t *testing.T) {
-	uc, donorMatchRepo, _, _, _, _ := newDonorMatchUsecaseForTest()
+	uc, donorMatchRepo, _, _, _ := newDonorMatchUsecaseForTest()
 
 	donorID := uuid.New()
 	matchID := uuid.New()
@@ -1152,7 +1028,7 @@ func TestDonorMatchUsecase_Decline_Success(t *testing.T) {
 		Once()
 
 	donorMatchRepo.
-		On("UpdateStatus", mock.Anything, matchID, "declined").
+		On("UpdateStatus", mock.Anything, matchID, "invited", "declined").
 		Return(nil).
 		Once()
 
@@ -1171,7 +1047,7 @@ func TestDonorMatchUsecase_Decline_Success(t *testing.T) {
 
 // Test repository error ketika mengambil donor match berdasarkan requester.
 func TestDonorMatchUsecase_GetByDonorID_RepositoryError(t *testing.T) {
-	uc, donorMatchRepo, _, _, _, _ := newDonorMatchUsecaseForTest()
+	uc, donorMatchRepo, _, _, _ := newDonorMatchUsecaseForTest()
 
 	requesterID := uuid.New()
 	expectedErr := errors.New("get donor matches error")
@@ -1191,7 +1067,7 @@ func TestDonorMatchUsecase_GetByDonorID_RepositoryError(t *testing.T) {
 
 // Test berhasil mengambil semua donor match milik requester.
 func TestDonorMatchUsecase_GetByDonorID_Success(t *testing.T) {
-	uc, donorMatchRepo, _, _, _, _ := newDonorMatchUsecaseForTest()
+	uc, donorMatchRepo, _, _, _ := newDonorMatchUsecaseForTest()
 
 	requesterID := uuid.New()
 
