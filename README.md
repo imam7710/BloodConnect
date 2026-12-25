@@ -1,7 +1,7 @@
 BloodConnect
 ============
 
-Platform backend donor darah. Menghubungkan orang yang butuh darah
+Platform donor darah. Menghubungkan orang yang butuh darah
 dengan calon pendonor di sekitarnya.
 
 Proyek akhir Hacktiv8.
@@ -10,8 +10,13 @@ Proyek akhir Hacktiv8.
 ISI
 ---
 
-BloodConnect terdiri dari dua service Go yang berbagi satu database
-PostgreSQL:
+BloodConnect terdiri dari frontend Next.js dan dua service Go yang
+berbagi satu database PostgreSQL:
+
+    frontend         port 3000
+                     Antarmuka web. Browser hanya berbicara dengan
+                     frontend, yang meneruskan request ke kedua
+                     service. Lihat frontend/README.md.
 
     user_service     port 1323
                      Registrasi, login (JWT), profil pendonor,
@@ -28,7 +33,8 @@ Donor service memanggil user service untuk mengambil data pendonor.
 TEKNOLOGI
 ---------
 
-    Go, Echo v5, PostgreSQL (GORM), JWT, GoCron, Swagger, Docker
+    Go, Echo v5, PostgreSQL (GORM), JWT, GoCron, Swagger, Docker,
+    Next.js, TypeScript, Tailwind CSS
 
 
 ENDPOINT
@@ -93,6 +99,8 @@ Git. Salin dari secret.env.example lalu isi.
     CORS_ALLOWED_ORIGINS
                        origin frontend, pisahkan dengan koma
                        (kedua service)
+    TRUSTED_PROXIES    alamat frontend, supaya batas login dihitung
+                       per pengguna (user service)
 
 Tabel memakai prefix schema "team_2.", jadi schema ini harus ada:
 
@@ -110,7 +118,12 @@ Tanpa Docker (jalankan user_service dulu):
     cd donor_service
     go run ./app/cmd
 
-Dengan Docker Compose (PostgreSQL dan kedua service sekaligus):
+    cd frontend
+    cp .env.example .env.local
+    npm ci
+    npm run dev
+
+Dengan Docker Compose (PostgreSQL, kedua service, dan frontend):
 
     cp docker/postgres.env.example      docker/postgres.env
     cp docker/user_service.env.example  user_service/secret.env
@@ -120,10 +133,14 @@ Dengan Docker Compose (PostgreSQL dan kedua service sekaligus):
      diganti, samakan DB_* di kedua secret.env)
     docker compose up --build
 
+Buka http://localhost:3000. Kalau user_service/secret.env sudah ada
+sebelum frontend ditambahkan, isi TRUSTED_PROXIES=172.28.0.10 di sana.
+
 Tes:
 
     cd user_service  && go test ./...
     cd donor_service && go test ./...
+    cd frontend      && npm run lint && npm run typecheck && npm test
 
 
 STRUKTUR
@@ -131,6 +148,7 @@ STRUKTUR
 
     user_service/        service user
     donor_service/       service donor
+    frontend/            antarmuka web Next.js
     docker/              contoh env dan SQL awal untuk Docker Compose
     docker-compose.yml
 
