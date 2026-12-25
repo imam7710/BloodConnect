@@ -47,5 +47,34 @@ services:
         condition: service_healthy
     restart: on-failure
 
+  frontend:
+    build: ./frontend
+    environment:
+      USER_SERVICE_URL: http://user_service:1323
+      DONOR_SERVICE_URL: http://donor_service:1324
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    depends_on:
+      user_service:
+        condition: service_healthy
+      donor_service:
+        condition: service_healthy
+    restart: on-failure
+    networks:
+      default:
+        # Alamat tetap ini terdaftar di TRUSTED_PROXIES milik user_service.
+        ipv4_address: 172.28.0.10
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+
 volumes:
   pgdata:
