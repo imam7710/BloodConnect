@@ -60,3 +60,33 @@ export type Hospital = {
   latitude: number;
   longitude: number;
 };
+
+/** GeoJSON order: each point is longitude, then latitude. */
+export type RouteGeometry = {
+  type: string;
+  coordinates: number[][][] | null;
+};
+
+export type DonorRoute = {
+  distance: number;
+  distance_units: string;
+  /** Seconds. */
+  time: number;
+  mode: string;
+  geometry?: RouteGeometry;
+};
+
+export type DonationStatus = "pending" | "completed";
+
+export type Donation = {
+  id: string;
+  blood_request_id: string;
+  donor_id: string;
+  donor_match_id: string;
+  /** Set when the requester confirms the donation. */
+  donation_date: string | null;
+  status: DonationStatus;
+  confirmed_by: string | null;
+  created_at: string;
+  updated_at: string;
+};

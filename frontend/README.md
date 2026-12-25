@@ -21,6 +21,8 @@ Buka http://localhost:3000.
 | `MAP_TILE_URL` | OpenStreetMap | Pola URL tile peta |
 | `MAP_TILE_ATTRIBUTION` | OpenStreetMap | Teks sumber peta (HTML), wajib sesuai penyedia tile |
 
+Rute di `/matches` dan daftar rumah sakit di `/hospitals` membutuhkan `GEOAPIFY_API_KEY` di `donor_service/secret.env`.
+
 Server tile OpenStreetMap tidak menjamin ketersediaan. Untuk production dengan banyak pengguna, pakai penyedia tile lain.
 
 ## Pemeriksaan
