@@ -46,20 +46,26 @@ func (m *MockDonationRepository) FindOne(
 	return donation, args.Error(1)
 }
 
-func (m *MockDonationRepository) Completed(
+func (m *MockDonationRepository) Complete(
 	ctx context.Context,
 	donationID uuid.UUID,
-	confirmedBy uuid.UUID,
+	requesterID uuid.UUID,
 	donationDate time.Time,
-) error {
+) (*entity.Donation, error) {
 	args := m.Called(
 		ctx,
 		donationID,
-		confirmedBy,
+		requesterID,
 		donationDate,
 	)
 
-	return args.Error(0)
+	var donation *entity.Donation
+
+	if args.Get(0) != nil {
+		donation = args.Get(0).(*entity.Donation)
+	}
+
+	return donation, args.Error(1)
 }
 
 func (m *MockDonationRepository) GetByRequesterID(
@@ -264,14 +270,6 @@ func (m *MockBloodRequestRepository) GetPendingReqs(
 
 	return args.Get(0).([]entity.BloodRequest), args.Error(1)
 }
-func (m *MockBloodRequestRepository) Complete(
-	ctx context.Context,
-	userID uuid.UUID,
-	bloodRequestID uuid.UUID,
-) error {
-	args := m.Called(ctx, userID, bloodRequestID)
-	return args.Error(0)
-}
 
 // ============================================================
 // CREATE DONATION TEST
@@ -290,6 +288,7 @@ func TestDonationUsecase_Create_InvalidInput(t *testing.T) {
 
 	t.Run("nil request", func(t *testing.T) {
 		result, err := uc.Create(
+			context.Background(),
 			uuid.New(),
 			nil,
 		)
@@ -309,6 +308,7 @@ func TestDonationUsecase_Create_InvalidInput(t *testing.T) {
 		}
 
 		result, err := uc.Create(
+			context.Background(),
 			uuid.New(),
 			req,
 		)
@@ -328,6 +328,7 @@ func TestDonationUsecase_Create_InvalidInput(t *testing.T) {
 		}
 
 		result, err := uc.Create(
+			context.Background(),
 			uuid.New(),
 			req,
 		)
@@ -369,6 +370,7 @@ func TestDonationUsecase_Create_BloodRequestError(t *testing.T) {
 	)
 
 	result, err := uc.Create(
+		context.Background(),
 		requesterID,
 		&domain.DonationReq{
 			BloodRequestID: bloodRequestID,
@@ -429,6 +431,7 @@ func TestDonationUsecase_Create_DonorMatchError(t *testing.T) {
 	)
 
 	result, err := uc.Create(
+		context.Background(),
 		requesterID,
 		&domain.DonationReq{
 			BloodRequestID: bloodRequestID,
@@ -493,6 +496,7 @@ func TestDonationUsecase_Create_BloodRequestMismatch(t *testing.T) {
 	)
 
 	result, err := uc.Create(
+		context.Background(),
 		requesterID,
 		&domain.DonationReq{
 			BloodRequestID: bloodRequestID,
@@ -557,6 +561,7 @@ func TestDonationUsecase_Create_MatchNotAccepted(t *testing.T) {
 	)
 
 	result, err := uc.Create(
+		context.Background(),
 		requesterID,
 		&domain.DonationReq{
 			BloodRequestID: bloodRequestID,
@@ -633,6 +638,7 @@ func TestDonationUsecase_Create_RepositoryError(t *testing.T) {
 	)
 
 	result, err := uc.Create(
+		context.Background(),
 		requesterID,
 		&domain.DonationReq{
 			BloodRequestID: bloodRequestID,
@@ -707,6 +713,7 @@ func TestDonationUsecase_Create_Success(t *testing.T) {
 	)
 
 	result, err := uc.Create(
+		context.Background(),
 		requesterID,
 		&domain.DonationReq{
 			BloodRequestID: bloodRequestID,
@@ -732,317 +739,62 @@ func TestDonationUsecase_Create_Success(t *testing.T) {
 // COMPLETED DONATION TEST
 // ============================================================
 
-func TestDonationUsecase_Completed_DonationNotFound(t *testing.T) {
-	donationRepo := new(MockDonationRepository)
-	donorMatchRepo := new(MockDonorMatchRepository)
-	bloodReqRepo := new(MockBloodRequestRepository)
-
-	requesterID := uuid.New()
-	donationID := uuid.New()
-
-	expectedErr := domain.ErrDonationNotFound
-
-	donationRepo.
-		On(
-			"FindOne",
-			mock.Anything,
-			donationID,
-		).
-		Return(nil, expectedErr).
-		Once()
-
-	uc := NewDonationUsecase(
-		donationRepo,
-		donorMatchRepo,
-		bloodReqRepo,
-	)
-
-	result, err := uc.Completed(
-		requesterID,
-		donationID,
-	)
-
-	assert.Nil(t, result)
-	assert.ErrorIs(t, err, expectedErr)
-
-	donationRepo.AssertExpectations(t)
-
-	bloodReqRepo.AssertNotCalled(
-		t,
-		"FindOne",
-	)
-}
-
-func TestDonationUsecase_Completed_BloodRequestError(t *testing.T) {
-	donationRepo := new(MockDonationRepository)
-	donorMatchRepo := new(MockDonorMatchRepository)
-	bloodReqRepo := new(MockBloodRequestRepository)
-
-	requesterID := uuid.New()
-	donationID := uuid.New()
-	bloodRequestID := uuid.New()
-
-	expectedErr := errors.New("blood request error")
-
-	donation := &entity.Donation{
-		ID:             donationID,
-		BloodRequestID: bloodRequestID,
-		Status:         "pending",
-	}
-
-	donationRepo.
-		On(
-			"FindOne",
-			mock.Anything,
-			donationID,
-		).
-		Return(donation, nil).
-		Once()
-
-	bloodReqRepo.
-		On(
-			"FindOne",
-			mock.Anything,
-			requesterID,
-			bloodRequestID,
-		).
-		Return(nil, expectedErr).
-		Once()
-
-	uc := NewDonationUsecase(
-		donationRepo,
-		donorMatchRepo,
-		bloodReqRepo,
-	)
-
-	result, err := uc.Completed(
-		requesterID,
-		donationID,
-	)
-
-	assert.Nil(t, result)
-	assert.ErrorIs(t, err, expectedErr)
-
-	donationRepo.AssertNotCalled(
-		t,
-		"Completed",
-	)
-}
-
-func TestDonationUsecase_Completed_InvalidStatus(t *testing.T) {
-	donationRepo := new(MockDonationRepository)
-	donorMatchRepo := new(MockDonorMatchRepository)
-	bloodReqRepo := new(MockBloodRequestRepository)
-
-	requesterID := uuid.New()
-	donationID := uuid.New()
-	bloodRequestID := uuid.New()
-
-	donation := &entity.Donation{
-		ID:             donationID,
-		BloodRequestID: bloodRequestID,
-		Status:         "completed",
-	}
-
-	donationRepo.
-		On(
-			"FindOne",
-			mock.Anything,
-			donationID,
-		).
-		Return(donation, nil).
-		Once()
-
-	bloodReqRepo.
-		On(
-			"FindOne",
-			mock.Anything,
-			requesterID,
-			bloodRequestID,
-		).
-		Return(&entity.BloodRequest{}, nil).
-		Once()
-
-	uc := NewDonationUsecase(
-		donationRepo,
-		donorMatchRepo,
-		bloodReqRepo,
-	)
-
-	result, err := uc.Completed(
-		requesterID,
-		donationID,
-	)
-
-	assert.Nil(t, result)
-
-	assert.ErrorIs(
-		t,
-		err,
-		domain.ErrInvalidDonationStatus,
-	)
-
-	donationRepo.AssertNotCalled(
-		t,
-		"Completed",
-	)
-}
-
+// Aturan penyelesaian donasi ada di satu transaksi repository dan dites di
+// repository/donation_repository_test.go.
 func TestDonationUsecase_Completed_RepositoryError(t *testing.T) {
-	donationRepo := new(MockDonationRepository)
-	donorMatchRepo := new(MockDonorMatchRepository)
-	bloodReqRepo := new(MockBloodRequestRepository)
+	for _, expectedErr := range []error{
+		domain.ErrDonationNotFound,
+		domain.ErrBloodReqNotFound,
+		domain.ErrBloodReqCancelled,
+		domain.ErrInvalidDonationStatus,
+		errors.New("failed to complete donation"),
+	} {
+		t.Run(expectedErr.Error(), func(t *testing.T) {
+			donationRepo := new(MockDonationRepository)
+			requesterID := uuid.New()
+			donationID := uuid.New()
 
-	requesterID := uuid.New()
-	donationID := uuid.New()
-	bloodRequestID := uuid.New()
+			donationRepo.
+				On("Complete", mock.Anything, donationID, requesterID, mock.AnythingOfType("time.Time")).
+				Return(nil, expectedErr).
+				Once()
 
-	expectedErr := errors.New("failed to complete donation")
+			uc := NewDonationUsecase(donationRepo, new(MockDonorMatchRepository), new(MockBloodRequestRepository))
 
-	donation := &entity.Donation{
-		ID:             donationID,
-		BloodRequestID: bloodRequestID,
-		Status:         "pending",
+			result, err := uc.Completed(context.Background(), requesterID, donationID)
+
+			assert.Nil(t, result)
+			assert.ErrorIs(t, err, expectedErr)
+			donationRepo.AssertExpectations(t)
+		})
 	}
-
-	donationRepo.
-		On(
-			"FindOne",
-			mock.Anything,
-			donationID,
-		).
-		Return(donation, nil).
-		Once()
-
-	bloodReqRepo.
-		On(
-			"FindOne",
-			mock.Anything,
-			requesterID,
-			bloodRequestID,
-		).
-		Return(&entity.BloodRequest{}, nil).
-		Once()
-
-	donationRepo.
-		On(
-			"Completed",
-			mock.Anything,
-			donationID,
-			requesterID,
-			mock.AnythingOfType("time.Time"),
-		).
-		Return(expectedErr).
-		Once()
-
-	uc := NewDonationUsecase(
-		donationRepo,
-		donorMatchRepo,
-		bloodReqRepo,
-	)
-
-	result, err := uc.Completed(
-		requesterID,
-		donationID,
-	)
-
-	assert.Nil(t, result)
-	assert.ErrorIs(t, err, expectedErr)
-
-	donationRepo.AssertExpectations(t)
 }
 
 func TestDonationUsecase_Completed_Success(t *testing.T) {
 	donationRepo := new(MockDonationRepository)
-	donorMatchRepo := new(MockDonorMatchRepository)
-	bloodReqRepo := new(MockBloodRequestRepository)
-
 	requesterID := uuid.New()
-	donationID := uuid.New()
-	bloodRequestID := uuid.New()
-	donorID := uuid.New()
-
-	donation := &entity.Donation{
-		ID:             donationID,
-		BloodRequestID: bloodRequestID,
-		DonorID:        donorID,
-		Status:         "pending",
-	}
+	expected := &entity.Donation{ID: uuid.New(), Status: "completed"}
 
 	donationRepo.
-		On(
-			"FindOne",
-			mock.Anything,
-			donationID,
-		).
-		Return(donation, nil).
-		Once()
-
-	bloodReqRepo.
-		On(
-			"FindOne",
-			mock.Anything,
-			requesterID,
-			bloodRequestID,
-		).
-		Return(&entity.BloodRequest{}, nil).
-		Once()
-
-	donationRepo.
-		On(
-			"Completed",
-			mock.Anything,
-			donationID,
-			requesterID,
-			mock.AnythingOfType("time.Time"),
-		).
-		Return(nil).
-		Once()
-
-	bloodReqRepo.
 		On(
 			"Complete",
 			mock.Anything,
+			expected.ID,
 			requesterID,
-			bloodRequestID,
+			mock.MatchedBy(func(donationDate time.Time) bool {
+				return time.Since(donationDate) < time.Second
+			}),
 		).
-		Return(nil).
+		Return(expected, nil).
 		Once()
 
-	uc := NewDonationUsecase(
-		donationRepo,
-		donorMatchRepo,
-		bloodReqRepo,
-	)
+	uc := NewDonationUsecase(donationRepo, new(MockDonorMatchRepository), new(MockBloodRequestRepository))
 
-	result, err := uc.Completed(
-		requesterID,
-		donationID,
-	)
+	result, err := uc.Completed(context.Background(), requesterID, expected.ID)
 
 	require.NoError(t, err)
-	require.NotNil(t, result)
-
-	assert.Equal(t, "completed", result.Status)
-
-	require.NotNil(t, result.DonationDate)
-	require.NotNil(t, result.ConfirmedBy)
-
-	assert.Equal(
-		t,
-		requesterID,
-		*result.ConfirmedBy,
-	)
-
-	assert.WithinDuration(
-		t,
-		time.Now(),
-		*result.DonationDate,
-		time.Second,
-	)
-
+	assert.Equal(t, expected, result)
 	donationRepo.AssertExpectations(t)
-	bloodReqRepo.AssertExpectations(t)
 }
 
 func (m *MockDonationRepository) FindAllByRequesterID(
@@ -1091,7 +843,7 @@ func TestDonationUsecase_FindAll_Success(t *testing.T) {
 		bloodReqRepo,
 	)
 
-	result, err := uc.FindAll(requesterID)
+	result, err := uc.FindAll(context.Background(), requesterID)
 
 	require.NoError(t, err)
 	assert.Equal(t, expected, result)
@@ -1122,7 +874,7 @@ func TestDonationUsecase_FindAll_RepositoryError(t *testing.T) {
 		bloodReqRepo,
 	)
 
-	result, err := uc.FindAll(requesterID)
+	result, err := uc.FindAll(context.Background(), requesterID)
 
 	assert.Nil(t, result)
 	assert.ErrorIs(t, err, expectedErr)

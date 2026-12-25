@@ -2,7 +2,6 @@ package usecase
 
 import (
 	"context"
-	"fmt"
 	"time"
 
 	"donor-service/app/internal/domain"
@@ -39,13 +38,14 @@ func NewDonorMatchUsecase(
 var donorMatchTimeout = 10 * time.Second
 
 func (u *donorMatchUsecase) Invite(
+	ctx context.Context,
 	requesterID uuid.UUID,
 	bloodRequestID uuid.UUID,
 	donorID uuid.UUID,
 ) (*entity.DonorMatch, error) {
 
 	ctx, cancel := context.WithTimeout(
-		context.TODO(),
+		ctx,
 		donorMatchTimeout,
 	)
 	defer cancel()
@@ -95,13 +95,14 @@ func (u *donorMatchUsecase) Invite(
 }
 
 func (u *donorMatchUsecase) Accept(
+	ctx context.Context,
 	donorID uuid.UUID,
 	matchID uuid.UUID,
 ) (*entity.DonorMatch, error) {
 
 	ctx, cancel := context.WithTimeout(
-		context.TODO(),
-		donorMatchTimeout,
+		ctx,
+		serviceTimeOut,
 	)
 	defer cancel()
 
@@ -161,7 +162,6 @@ func (u *donorMatchUsecase) Accept(
 		&routeReq,
 	)
 	if err != nil {
-		fmt.Println(err.Error())
 		return nil, err
 	}
 
@@ -171,8 +171,16 @@ func (u *donorMatchUsecase) Accept(
 		distanceKM = route.Distance / 1000
 	}
 
+	// From here on the match is being changed, so the writes finish even if the
+	// client disconnects or the external calls used up most of the time.
+	writeCtx, cancelWrite := context.WithTimeout(
+		context.WithoutCancel(ctx),
+		donorMatchTimeout,
+	)
+	defer cancelWrite()
+
 	if err := u.donorMatchRepository.UpdateDistance(
-		ctx,
+		writeCtx,
 		donorMatch.ID,
 		distanceKM,
 	); err != nil {
@@ -182,7 +190,7 @@ func (u *donorMatchUsecase) Accept(
 	donorMatch.DistanceKM = distanceKM
 
 	if err := u.donorMatchRepository.UpdateStatus(
-		ctx,
+		writeCtx,
 		donorMatch.ID,
 		"accepted",
 	); err != nil {
@@ -200,7 +208,7 @@ func (u *donorMatchUsecase) Accept(
 	}
 
 	if err := u.donationRepository.Create(
-		ctx,
+		writeCtx,
 		donation,
 	); err != nil {
 		return nil, err
@@ -210,12 +218,13 @@ func (u *donorMatchUsecase) Accept(
 }
 
 func (u *donorMatchUsecase) Decline(
+	ctx context.Context,
 	donorID uuid.UUID,
 	matchID uuid.UUID,
 ) (*entity.DonorMatch, error) {
 
 	ctx, cancel := context.WithTimeout(
-		context.TODO(),
+		ctx,
 		donorMatchTimeout,
 	)
 	defer cancel()
@@ -250,10 +259,11 @@ func (u *donorMatchUsecase) Decline(
 }
 
 func (u *donorMatchUsecase) GetByDonorID(
+	ctx context.Context,
 	donorID uuid.UUID,
 ) ([]entity.DonorMatch, error) {
 	ctx, cancel := context.WithTimeout(
-		context.TODO(),
+		ctx,
 		donorMatchTimeout,
 	)
 	defer cancel()

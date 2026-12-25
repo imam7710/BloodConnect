@@ -31,11 +31,11 @@ func NewDonorMatchHandler(
 // @Param id path string true "Blood Request ID"
 // @Param donorId path string true "Donor ID"
 // @Success 200 {object} helper.DonorMatchSwaggoResponse "Donor invited successfully"
-// @Failure 400 {object} helper.ErrorSwaggoResponse "Bad Request"
-// @Failure 401 {object} helper.ErrorSwaggoResponse "Unauthorized"
-// @Failure 403 {object} helper.ErrorSwaggoResponse "Forbidden"
-// @Failure 404 {object} helper.ErrorSwaggoResponse "Not Found"
-// @Failure 500 {object} helper.ErrorSwaggoResponse "Internal Server Error"
+// @Failure 400 {object} dto.ErrorResponse "Bad Request"
+// @Failure 401 {object} dto.ErrorResponse "Unauthorized"
+// @Failure 403 {object} dto.ErrorResponse "Forbidden"
+// @Failure 404 {object} dto.ErrorResponse "Not Found"
+// @Failure 500 {object} dto.ErrorResponse "Internal Server Error"
 // @Router /blood-requests/{id}/invite/{donorId} [post]
 func (h *DonorMatchHandler) Invite(c *echo.Context) error {
 	requesterID, ok := c.Get("user_id").(uuid.UUID)
@@ -54,6 +54,7 @@ func (h *DonorMatchHandler) Invite(c *echo.Context) error {
 	}
 
 	donorMatch, err := h.donorMatchUsecase.Invite(
+		c.Request().Context(),
 		requesterID,
 		bloodRequestID,
 		donorID,
@@ -70,7 +71,7 @@ func (h *DonorMatchHandler) Invite(c *echo.Context) error {
 			return helper.BadRequest(c, err.Error())
 
 		default:
-			return helper.InternalServerError(c, err.Error())
+			return err
 		}
 	}
 
@@ -90,11 +91,13 @@ func (h *DonorMatchHandler) Invite(c *echo.Context) error {
 // @Security BearerAuth
 // @Param id path string true "Donor Match ID"
 // @Success 200 {object} helper.DonorMatchSwaggoResponse "Invitation accepted"
-// @Failure 400 {object} helper.ErrorSwaggoResponse "Bad Request"
-// @Failure 401 {object} helper.ErrorSwaggoResponse "Unauthorized"
-// @Failure 403 {object} helper.ErrorSwaggoResponse "Forbidden"
-// @Failure 404 {object} helper.ErrorSwaggoResponse "Not Found"
-// @Failure 500 {object} helper.ErrorSwaggoResponse "Internal Server Error"
+// @Failure 400 {object} dto.ErrorResponse "Bad Request"
+// @Failure 401 {object} dto.ErrorResponse "Unauthorized"
+// @Failure 403 {object} dto.ErrorResponse "Forbidden"
+// @Failure 404 {object} dto.ErrorResponse "Not Found"
+// @Failure 500 {object} dto.ErrorResponse "Internal Server Error"
+// @Failure 502 {object} dto.ErrorResponse "Bad Gateway"
+// @Failure 504 {object} dto.ErrorResponse "Gateway Timeout"
 // @Router /donor-matches/{id}/accept [patch]
 func (h *DonorMatchHandler) Accept(c *echo.Context) error {
 	donorID, ok := c.Get("donor_id").(uuid.UUID)
@@ -108,6 +111,7 @@ func (h *DonorMatchHandler) Accept(c *echo.Context) error {
 	}
 
 	donorMatch, err := h.donorMatchUsecase.Accept(
+		c.Request().Context(),
 		donorID,
 		matchID,
 	)
@@ -126,7 +130,7 @@ func (h *DonorMatchHandler) Accept(c *echo.Context) error {
 			return helper.BadRequest(c, err.Error())
 
 		default:
-			return helper.InternalServerError(c, err.Error())
+			return err
 		}
 	}
 
@@ -146,11 +150,11 @@ func (h *DonorMatchHandler) Accept(c *echo.Context) error {
 // @Security BearerAuth
 // @Param id path string true "Donor Match ID"
 // @Success 200 {object} helper.DonorMatchSwaggoResponse "Invitation declined"
-// @Failure 400 {object} helper.ErrorSwaggoResponse "Bad Request"
-// @Failure 401 {object} helper.ErrorSwaggoResponse "Unauthorized"
-// @Failure 403 {object} helper.ErrorSwaggoResponse "Forbidden"
-// @Failure 404 {object} helper.ErrorSwaggoResponse "Not Found"
-// @Failure 500 {object} helper.ErrorSwaggoResponse "Internal Server Error"
+// @Failure 400 {object} dto.ErrorResponse "Bad Request"
+// @Failure 401 {object} dto.ErrorResponse "Unauthorized"
+// @Failure 403 {object} dto.ErrorResponse "Forbidden"
+// @Failure 404 {object} dto.ErrorResponse "Not Found"
+// @Failure 500 {object} dto.ErrorResponse "Internal Server Error"
 // @Router /donor-matches/{id}/decline [patch]
 func (h *DonorMatchHandler) Decline(c *echo.Context) error {
 	donorID, ok := c.Get("donor_id").(uuid.UUID)
@@ -164,6 +168,7 @@ func (h *DonorMatchHandler) Decline(c *echo.Context) error {
 	}
 
 	donorMatch, err := h.donorMatchUsecase.Decline(
+		c.Request().Context(),
 		donorID,
 		matchID,
 	)
@@ -179,7 +184,7 @@ func (h *DonorMatchHandler) Decline(c *echo.Context) error {
 			return helper.BadRequest(c, err.Error())
 
 		default:
-			return helper.InternalServerError(c, err.Error())
+			return err
 		}
 	}
 
@@ -198,8 +203,8 @@ func (h *DonorMatchHandler) Decline(c *echo.Context) error {
 // @Produce json
 // @Security BearerAuth
 // @Success 200 {object} helper.DonorMatchListSwaggoResponse "Success"
-// @Failure 401 {object} helper.ErrorSwaggoResponse "Unauthorized"
-// @Failure 500 {object} helper.ErrorSwaggoResponse "Internal Server Error"
+// @Failure 401 {object} dto.ErrorResponse "Unauthorized"
+// @Failure 500 {object} dto.ErrorResponse "Internal Server Error"
 // @Router /donor-matches [get]
 func (h *DonorMatchHandler) GetByDonorID(c *echo.Context) error {
 	donorID, ok := c.Get("donor_id").(uuid.UUID)
@@ -207,9 +212,9 @@ func (h *DonorMatchHandler) GetByDonorID(c *echo.Context) error {
 		return helper.Unauthorized(c, "invalid or missing token")
 	}
 
-	donorMatches, err := h.donorMatchUsecase.GetByDonorID(donorID)
+	donorMatches, err := h.donorMatchUsecase.GetByDonorID(c.Request().Context(), donorID)
 	if err != nil {
-		return helper.InternalServerError(c, err.Error())
+		return err
 	}
 
 	return helper.Success(

@@ -24,7 +24,7 @@ func NewBloodRequestRepository(db *gorm.DB) domain.BloodRequestRepository {
 }
 
 func (r *bloodRequestRepository) Create(ctx context.Context, bloodReq *entity.BloodRequest) error {
-	return r.db.Create(bloodReq).Error
+	return r.db.WithContext(ctx).Create(bloodReq).Error
 }
 
 func (r *bloodRequestRepository) FindAll(ctx context.Context, userID uuid.UUID) ([]entity.BloodRequest, error) {
@@ -105,7 +105,10 @@ func (r *bloodRequestRepository) CreateMatches(ctx context.Context, reqID uuid.U
 		})
 	}
 
-	return r.db.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(&matches).Error
+	return r.db.WithContext(ctx).Clauses(clause.OnConflict{
+		Columns:   []clause.Column{{Name: "blood_request_id"}, {Name: "donor_id"}},
+		DoNothing: true,
+	}).Create(&matches).Error
 }
 
 func (r *bloodRequestRepository) GetPendingReqs(ctx context.Context) ([]entity.BloodRequest, error) {
@@ -116,21 +119,4 @@ func (r *bloodRequestRepository) GetPendingReqs(ctx context.Context) ([]entity.B
 	}
 
 	return reqs, nil
-}
-
-func (r *bloodRequestRepository) Complete(ctx context.Context, userID uuid.UUID, bloodRequestID uuid.UUID) error {
-	result := r.db.WithContext(ctx).Model(&entity.BloodRequest{}).
-		Where("id = ? AND requester_id = ?", bloodRequestID, userID).
-		Where("status NOT IN ?", []string{"cancelled", "completed"}).
-		Update("status", "completed")
-
-	if result.Error != nil {
-		return result.Error
-	}
-
-	if result.RowsAffected == 0 {
-		return domain.ErrBloodReqNotFound
-	}
-
-	return nil
 }

@@ -20,16 +20,20 @@ func NewBloodRequestHandler(bloodReqUse domain.BloodRequestUsecase) *BloodReques
 	}
 }
 
+// Create godoc
+// @Summary Create blood request
+// @Description Create a blood request and search for matching donors
 // @Tags Blood Requests
 // @Accept json
 // @Produce json
 // @Security BearerAuth
 // @Param request body domain.BloodRequestReq true "Blood request data"
 // @Success 201 {object} helper.BloodRequestSwaggoResponse "Blood request created"
-// @Failure 400 {object} helper.ErrorSwaggoResponse "Bad Request"
-// @Failure 401 {object} helper.ErrorSwaggoResponse "Unauthorized"
-// @Failure 403 {object} helper.ErrorSwaggoResponse "Forbidden"
-// @Failure 500 {object} helper.ErrorSwaggoResponse "Internal Server Error"
+// @Failure 400 {object} dto.ErrorResponse "Bad Request"
+// @Failure 401 {object} dto.ErrorResponse "Unauthorized"
+// @Failure 403 {object} dto.ErrorResponse "Forbidden"
+// @Failure 422 {object} dto.ErrorResponse "Unprocessable Content"
+// @Failure 500 {object} dto.ErrorResponse "Internal Server Error"
 // @Router /blood-requests [post]
 func (h *BloodRequestHandler) Create(c *echo.Context) error {
 	userID, ok := c.Get("user_id").(uuid.UUID)
@@ -39,16 +43,16 @@ func (h *BloodRequestHandler) Create(c *echo.Context) error {
 
 	var req domain.BloodRequestReq
 	if err := c.Bind(&req); err != nil {
-		return helper.BadRequest(c, err.Error())
+		return helper.BadRequest(c, "invalid request body")
 	}
 
-	bloodReq, err := h.bloodReqUse.Create(userID, &req)
+	bloodReq, err := h.bloodReqUse.Create(c.Request().Context(), userID, &req)
 	if err != nil {
 		if errors.Is(err, domain.ErrInvalidInput) {
-			return helper.BadRequest(c, domain.BloodRequestReq{})
+			return helper.BadRequest(c, err.Error())
 		}
 
-		if errors.Is(err, domain.ErrInvalidCoord) || errors.Is(err, domain.ErrInvalidNeededAt) {
+		if errors.Is(err, domain.ErrInvalidBloodType) || errors.Is(err, domain.ErrInvalidCoord) || errors.Is(err, domain.ErrInvalidNeededAt) {
 			return helper.Unprocessable(c, err.Error())
 		}
 
@@ -56,7 +60,7 @@ func (h *BloodRequestHandler) Create(c *echo.Context) error {
 			return helper.NotFound(c, err.Error())
 		}
 
-		return helper.InternalServerError(c, err.Error())
+		return err
 	}
 
 	return helper.Created(c, bloodReq)
@@ -69,9 +73,9 @@ func (h *BloodRequestHandler) Create(c *echo.Context) error {
 // @Produce json
 // @Security BearerAuth
 // @Success 200 {object} helper.BloodRequestListSwaggoResponse "Success"
-// @Failure 401 {object} helper.ErrorSwaggoResponse "Unauthorized"
-// @Failure 403 {object} helper.ErrorSwaggoResponse "Forbidden"
-// @Failure 500 {object} helper.ErrorSwaggoResponse "Internal Server Error"
+// @Failure 401 {object} dto.ErrorResponse "Unauthorized"
+// @Failure 403 {object} dto.ErrorResponse "Forbidden"
+// @Failure 500 {object} dto.ErrorResponse "Internal Server Error"
 // @Router /blood-requests [get]
 func (h *BloodRequestHandler) FindAll(c *echo.Context) error {
 	userID, ok := c.Get("user_id").(uuid.UUID)
@@ -79,9 +83,9 @@ func (h *BloodRequestHandler) FindAll(c *echo.Context) error {
 		return helper.Unauthorized(c, "invalid or missing token")
 	}
 
-	bloodReqs, err := h.bloodReqUse.FindAll(userID)
+	bloodReqs, err := h.bloodReqUse.FindAll(c.Request().Context(), userID)
 	if err != nil {
-		return helper.InternalServerError(c, err.Error())
+		return err
 	}
 	return helper.Success(c, 200, "Success", bloodReqs)
 }
@@ -94,10 +98,10 @@ func (h *BloodRequestHandler) FindAll(c *echo.Context) error {
 // @Security BearerAuth
 // @Param id path string true "Blood Request ID"
 // @Success 200 {object} helper.BloodRequestSwaggoResponse "Success"
-// @Failure 401 {object} helper.ErrorSwaggoResponse "Unauthorized"
-// @Failure 404 {object} helper.ErrorSwaggoResponse "Not Found"
-// @Failure 422 {object} helper.ErrorSwaggoResponse "Unprocessable Content"
-// @Failure 500 {object} helper.ErrorSwaggoResponse "Internal Server Error"
+// @Failure 401 {object} dto.ErrorResponse "Unauthorized"
+// @Failure 404 {object} dto.ErrorResponse "Not Found"
+// @Failure 422 {object} dto.ErrorResponse "Unprocessable Content"
+// @Failure 500 {object} dto.ErrorResponse "Internal Server Error"
 // @Router /blood-requests/{id} [get]
 func (h *BloodRequestHandler) FindOne(c *echo.Context) error {
 	userID, ok := c.Get("user_id").(uuid.UUID)
@@ -112,13 +116,13 @@ func (h *BloodRequestHandler) FindOne(c *echo.Context) error {
 		return helper.Unprocessable(c, "invalid blood request id")
 	}
 
-	bloodReq, err := h.bloodReqUse.FindOne(userID, reqUUID)
+	bloodReq, err := h.bloodReqUse.FindOne(c.Request().Context(), userID, reqUUID)
 	if err != nil {
 		if errors.Is(err, domain.ErrBloodReqNotFound) {
 			return helper.NotFound(c, err.Error())
 		}
 
-		return helper.InternalServerError(c, err.Error())
+		return err
 	}
 	return helper.Success(c, 200, "Success", bloodReq)
 }
@@ -131,11 +135,11 @@ func (h *BloodRequestHandler) FindOne(c *echo.Context) error {
 // @Security BearerAuth
 // @Param id path string true "Blood Request ID"
 // @Success 200 {object} helper.BloodRequestSwaggoResponse "Blood request cancelled"
-// @Failure 400 {object} helper.ErrorSwaggoResponse "Bad Request"
-// @Failure 401 {object} helper.ErrorSwaggoResponse "Unauthorized"
-// @Failure 404 {object} helper.ErrorSwaggoResponse "Not Found"
-// @Failure 422 {object} helper.ErrorSwaggoResponse "Unprocessable Content"
-// @Failure 500 {object} helper.ErrorSwaggoResponse "Internal Server Error"
+// @Failure 400 {object} dto.ErrorResponse "Bad Request"
+// @Failure 401 {object} dto.ErrorResponse "Unauthorized"
+// @Failure 404 {object} dto.ErrorResponse "Not Found"
+// @Failure 422 {object} dto.ErrorResponse "Unprocessable Content"
+// @Failure 500 {object} dto.ErrorResponse "Internal Server Error"
 // @Router /blood-requests/{id}/cancel [put]
 func (h *BloodRequestHandler) Cancel(c *echo.Context) error {
 	userID, ok := c.Get("user_id").(uuid.UUID)
@@ -150,12 +154,12 @@ func (h *BloodRequestHandler) Cancel(c *echo.Context) error {
 		return helper.Unprocessable(c, "invalid blood request id")
 	}
 
-	if err := h.bloodReqUse.Cancel(userID, reqUUID); err != nil {
+	if err := h.bloodReqUse.Cancel(c.Request().Context(), userID, reqUUID); err != nil {
 		if errors.Is(err, domain.ErrBloodReqNotFound) {
 			return helper.NotFound(c, err.Error())
 		}
 
-		return helper.InternalServerError(c, err.Error())
+		return err
 	}
 	return helper.Success(c, 200, "Success", "Request Cancelled")
 }
@@ -168,10 +172,12 @@ func (h *BloodRequestHandler) Cancel(c *echo.Context) error {
 // @Security BearerAuth
 // @Param id path string true "Blood Request ID"
 // @Success 200 {object} helper.DonorMatchListSwaggoResponse "Success"
-// @Failure 401 {object} helper.ErrorSwaggoResponse "Unauthorized"
-// @Failure 404 {object} helper.ErrorSwaggoResponse "Not Found"
-// @Failure 422 {object} helper.ErrorSwaggoResponse "Unprocessable Content"
-// @Failure 500 {object} helper.ErrorSwaggoResponse "Internal Server Error"
+// @Failure 401 {object} dto.ErrorResponse "Unauthorized"
+// @Failure 404 {object} dto.ErrorResponse "Not Found"
+// @Failure 422 {object} dto.ErrorResponse "Unprocessable Content"
+// @Failure 500 {object} dto.ErrorResponse "Internal Server Error"
+// @Failure 502 {object} dto.ErrorResponse "Bad Gateway"
+// @Failure 504 {object} dto.ErrorResponse "Gateway Timeout"
 // @Router /blood-requests/{id}/matches [get]
 func (h *BloodRequestHandler) GetMatches(c *echo.Context) error {
 	token := c.Request().Header.Get("Authorization")
@@ -190,9 +196,13 @@ func (h *BloodRequestHandler) GetMatches(c *echo.Context) error {
 		return helper.Unprocessable(c, "invalid blood request id")
 	}
 
-	profiles, err := h.bloodReqUse.SearchMatches(token, userID, reqUUID)
+	profiles, err := h.bloodReqUse.SearchMatches(c.Request().Context(), token, userID, reqUUID)
 	if err != nil {
-		return helper.InternalServerError(c, err.Error())
+		if errors.Is(err, domain.ErrBloodReqNotFound) {
+			return helper.NotFound(c, err.Error())
+		}
+
+		return err
 	}
 
 	return helper.Success(c, 200, "Success", profiles)

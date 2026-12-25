@@ -82,7 +82,7 @@ func (r *donorMatchRepository) UpdateStatus(
 }
 
 func (r *donorMatchRepository) Create(ctx context.Context, donor *entity.DonorMatch) error {
-	return r.db.Create(donor).Error
+	return r.db.WithContext(ctx).Create(donor).Error
 }
 
 func (r *donorMatchRepository) GetByDonorID(
