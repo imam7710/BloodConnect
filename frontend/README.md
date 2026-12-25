@@ -18,6 +18,10 @@ Buka http://localhost:3000.
 | --- | --- | --- |
 | `USER_SERVICE_URL` | `http://localhost:1323` | Alamat `user_service`, dipanggil dari server Next.js |
 | `DONOR_SERVICE_URL` | `http://localhost:1324` | Alamat `donor_service`, dipanggil dari server Next.js |
+| `MAP_TILE_URL` | OpenStreetMap | Pola URL tile peta |
+| `MAP_TILE_ATTRIBUTION` | OpenStreetMap | Teks sumber peta (HTML), wajib sesuai penyedia tile |
+
+Server tile OpenStreetMap tidak menjamin ketersediaan. Untuk production dengan banyak pengguna, pakai penyedia tile lain.
 
 ## Pemeriksaan
 

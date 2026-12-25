@@ -49,10 +49,10 @@ export default async function LandingPage() {
             </p>
             <div className="flex flex-wrap gap-3">
               <Button asChild>
-                <Link href="/register">Minta darah</Link>
+                <Link href={session ? "/requests/new" : "/register?next=/requests/new"}>Minta darah</Link>
               </Button>
               <Button asChild variant="secondary">
-                <Link href="/register">Daftar pendonor</Link>
+                <Link href={session ? "/dashboard" : "/register"}>Daftar pendonor</Link>
               </Button>
             </div>
           </div>
