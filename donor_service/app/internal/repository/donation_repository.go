@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type donationRepository struct {
@@ -55,33 +56,81 @@ func (r *donationRepository) FindOne(
 	return &donation, nil
 }
 
-func (r *donationRepository) Completed(
+func (r *donationRepository) Complete(
 	ctx context.Context,
 	donationID uuid.UUID,
-	confirmedBy uuid.UUID,
+	requesterID uuid.UUID,
 	donationDate time.Time,
-) error {
+) (*entity.Donation, error) {
+	var donation entity.Donation
 
-	result := r.db.
-		WithContext(ctx).
-		Model(&entity.Donation{}).
-		Where("id = ?", donationID).
-		Where("status = ?", "pending").
-		Updates(map[string]interface{}{
-			"status":        "completed",
-			"donation_date": donationDate,
-			"confirmed_by":  confirmedBy,
-		})
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("id = ?", donationID).First(&donation).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return domain.ErrDonationNotFound
+			}
+			return err
+		}
 
-	if result.Error != nil {
-		return result.Error
+		// Locking the blood request makes concurrent completions for it take
+		// turns, so each one counts the donations completed before it.
+		var bloodReq entity.BloodRequest
+		if err := tx.
+			Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("id = ? AND requester_id = ?", donation.BloodRequestID, requesterID).
+			First(&bloodReq).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return domain.ErrBloodReqNotFound
+			}
+			return err
+		}
+
+		if bloodReq.Status == "cancelled" {
+			return domain.ErrBloodReqCancelled
+		}
+
+		result := tx.
+			Model(&donation).
+			Clauses(clause.Returning{}).
+			Where("status = ?", "pending").
+			Updates(map[string]any{
+				"status":        "completed",
+				"donation_date": donationDate,
+				"confirmed_by":  requesterID,
+			})
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected == 0 {
+			return domain.ErrInvalidDonationStatus
+		}
+
+		if bloodReq.Status == "completed" {
+			return nil
+		}
+
+		// One match can have two donations: one made on accept and one made
+		// through POST /donations. They count as one.
+		var completed int64
+		if err := tx.
+			Model(&entity.Donation{}).
+			Where("blood_request_id = ? AND status = ?", bloodReq.ID, "completed").
+			Distinct("donor_match_id").
+			Count(&completed).Error; err != nil {
+			return err
+		}
+
+		if completed < int64(bloodReq.Quantity) {
+			return nil
+		}
+
+		return tx.Model(&bloodReq).Update("status", "completed").Error
+	})
+	if err != nil {
+		return nil, err
 	}
 
-	if result.RowsAffected == 0 {
-		return domain.ErrInvalidDonationStatus
-	}
-
-	return nil
+	return &donation, nil
 }
 
 func (r *donationRepository) FindAllByRequesterID(

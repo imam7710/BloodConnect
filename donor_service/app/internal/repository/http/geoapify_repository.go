@@ -5,9 +5,7 @@ import (
 	"donor-service/app/internal/config"
 	"donor-service/app/internal/domain"
 	"donor-service/app/internal/dto"
-	"errors"
 	"fmt"
-	"time"
 
 	"github.com/go-resty/resty/v2"
 )
@@ -21,12 +19,8 @@ func NewGeoapifyHttpRepo(
 	cfg config.ServicesConfig,
 ) domain.GeoapifyRepository {
 
-	client := resty.New()
-	client.SetBaseURL("https://api.geoapify.com")
-	client.SetTimeout(10 * time.Second)
-
 	return &geoapifyHttpRepo{
-		client: client,
+		client: newClient("https://api.geoapify.com"),
 		apiKey: cfg.GeoapifyAPIKey,
 	}
 }
@@ -52,12 +46,8 @@ func (r *geoapifyHttpRepo) GetGeoapifyHospitals(
 		SetResult(&geoRes).
 		Get("/v1/geocode/search")
 
-	if err != nil {
+	if err := checkResponse("geoapify", res, err); err != nil {
 		return nil, err
-	}
-
-	if res.IsError() {
-		return nil, errors.New(res.Status())
 	}
 
 	if len(geoRes.Results) == 0 {
@@ -81,12 +71,8 @@ func (r *geoapifyHttpRepo) GetGeoapifyHospitals(
 		SetResult(&placesRes).
 		Get("/v2/places")
 
-	if err != nil {
+	if err := checkResponse("geoapify", res, err); err != nil {
 		return nil, err
-	}
-
-	if res.IsError() {
-		return nil, errors.New(res.Status())
 	}
 
 	geoapifys := make([]domain.GeoapifyHospital, 0)
@@ -117,8 +103,6 @@ func (r *geoapifyHttpRepo) GetGeoapifyRoute(ctx context.Context, req *dto.Geoapi
 		req.DestinationLon,
 	)
 
-	fmt.Println(waypoints)
-
 	res, err := r.client.R().
 		SetContext(ctx).
 		SetQueryParams(map[string]string{
@@ -129,12 +113,12 @@ func (r *geoapifyHttpRepo) GetGeoapifyRoute(ctx context.Context, req *dto.Geoapi
 		SetResult(&routingRes).
 		Get("/v1/routing")
 
-	if err != nil {
+	if err := checkResponse("geoapify", res, err); err != nil {
 		return nil, err
 	}
 
-	if res.IsError() {
-		return nil, errors.New(res.Status())
+	if len(routingRes.Features) == 0 {
+		return nil, fmt.Errorf("geoapify: %w: no route in response", domain.ErrUpstreamUnavailable)
 	}
 
 	routeProperties := routingRes.Features[0].Properties

@@ -1,7 +1,6 @@
 package middleware
 
 import (
-	"donor-service/app/internal/config"
 	"donor-service/app/internal/helper"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -30,9 +29,7 @@ func ParseJwtClaims(next echo.HandlerFunc) echo.HandlerFunc {
 	}
 }
 
-func JwtConfig() echojwt.Config {
-	secret, _ := config.JWTSecret()
-
+func JwtConfig(secret []byte) echojwt.Config {
 	return echojwt.Config{
 		NewClaimsFunc: func(c *echo.Context) jwt.Claims {
 			return new(helper.JwtCustomClaims)

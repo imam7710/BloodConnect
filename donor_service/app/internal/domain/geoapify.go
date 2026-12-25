@@ -34,8 +34,9 @@ type GeoapifyRepository interface {
 
 type GeoapifyUsecase interface {
 	GetGeoapifyHospitals(
+		ctx context.Context,
 		city string,
 	) ([]GeoapifyHospital, error)
 
-	GetGeoapifyRoute(donorMatchID uuid.UUID) (*GeoapifyRoute, error)
+	GetGeoapifyRoute(ctx context.Context, donorMatchID uuid.UUID) (*GeoapifyRoute, error)
 }

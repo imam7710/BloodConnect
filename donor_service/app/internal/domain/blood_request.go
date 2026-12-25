@@ -10,11 +10,12 @@ import (
 )
 
 var (
-	ErrInvalidInput     = errors.New("invalid input")
-	ErrInvalidBloodType = errors.New("invalid blood type")
-	ErrInvalidCoord     = errors.New("invalid latitude and longitude coords")
-	ErrInvalidNeededAt  = errors.New("invalid needed at date")
-	ErrBloodReqNotFound = errors.New("blood request not found")
+	ErrInvalidInput      = errors.New("invalid input")
+	ErrInvalidBloodType  = errors.New("invalid blood type")
+	ErrInvalidCoord      = errors.New("invalid latitude and longitude coords")
+	ErrInvalidNeededAt   = errors.New("invalid needed at date")
+	ErrBloodReqNotFound  = errors.New("blood request not found")
+	ErrBloodReqCancelled = errors.New("blood request is cancelled")
 )
 
 type BloodRequestReq struct {
@@ -45,16 +46,15 @@ type BloodRequestRepository interface {
 	GetMatches(ctx context.Context, bloodRequestID uuid.UUID) ([]entity.DonorMatch, error)
 	CreateMatches(ctx context.Context, bloodRequestID uuid.UUID, donors []entity.DonorProfile) error
 	GetPendingReqs(ctx context.Context) ([]entity.BloodRequest, error)
-	Complete(ctx context.Context, userID uuid.UUID, bloodRequestID uuid.UUID) error
 }
 
 type BloodRequestUsecase interface {
-	Create(userID uuid.UUID, req *BloodRequestReq) (*entity.BloodRequest, error)
-	FindAll(userID uuid.UUID) ([]entity.BloodRequest, error)
-	FindOne(userID uuid.UUID, bloodRequestID uuid.UUID) (*entity.BloodRequest, error)
-	Cancel(userID uuid.UUID, bloodRequestID uuid.UUID) error
+	Create(ctx context.Context, userID uuid.UUID, req *BloodRequestReq) (*entity.BloodRequest, error)
+	FindAll(ctx context.Context, userID uuid.UUID) ([]entity.BloodRequest, error)
+	FindOne(ctx context.Context, userID uuid.UUID, bloodRequestID uuid.UUID) (*entity.BloodRequest, error)
+	Cancel(ctx context.Context, userID uuid.UUID, bloodRequestID uuid.UUID) error
 
-	GetMatches(bloodRequestID uuid.UUID) ([]entity.DonorMatch, error)
-	SearchMatches(token string, userID uuid.UUID, bloodRequestID uuid.UUID) ([]entity.DonorProfile, error)
-	ProcessDonorMatches() error
+	GetMatches(ctx context.Context, bloodRequestID uuid.UUID) ([]entity.DonorMatch, error)
+	SearchMatches(ctx context.Context, token string, userID uuid.UUID, bloodRequestID uuid.UUID) ([]entity.DonorProfile, error)
+	ProcessDonorMatches(ctx context.Context) error
 }

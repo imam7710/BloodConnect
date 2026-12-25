@@ -56,6 +56,19 @@ definitions:
       time:
         type: number
     type: object
+  dto.ErrorBody:
+    properties:
+      code:
+        type: string
+      details: {}
+      message:
+        type: string
+    type: object
+  dto.ErrorResponse:
+    properties:
+      error:
+        $ref: '#/definitions/dto.ErrorBody'
+    type: object
   entity.BloodRequest:
     properties:
       blood_type:
@@ -153,6 +166,17 @@ definitions:
       status:
         type: string
     type: object
+  helper.DonationListSwaggoResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/entity.Donation'
+        type: array
+      message:
+        type: string
+      status:
+        type: string
+    type: object
   helper.DonationSwaggoResponse:
     properties:
       data:
@@ -179,22 +203,6 @@ definitions:
         $ref: '#/definitions/entity.DonorMatch'
       message:
         type: string
-      status:
-        type: string
-    type: object
-  helper.ErrorDetailSwaggoResponse:
-    properties:
-      detail:
-        type: string
-      error_code:
-        type: string
-      message:
-        type: string
-    type: object
-  helper.ErrorSwaggoResponse:
-    properties:
-      error:
-        $ref: '#/definitions/helper.ErrorDetailSwaggoResponse'
       status:
         type: string
     type: object
@@ -239,15 +247,15 @@ paths:
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "403":
           description: Forbidden
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Get blood requests
@@ -256,6 +264,7 @@ paths:
     post:
       consumes:
       - application/json
+      description: Create a blood request and search for matching donors
       parameters:
       - description: Blood request data
         in: body
@@ -273,21 +282,26 @@ paths:
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "403":
           description: Forbidden
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
+        "422":
+          description: Unprocessable Content
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
       security:
       - BearerAuth: []
+      summary: Create blood request
       tags:
       - Blood Requests
   /blood-requests/{id}:
@@ -309,19 +323,19 @@ paths:
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "404":
           description: Not Found
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "422":
           description: Unprocessable Content
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Get blood request detail
@@ -346,23 +360,23 @@ paths:
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "404":
           description: Not Found
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "422":
           description: Unprocessable Content
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Cancel blood request
@@ -392,23 +406,23 @@ paths:
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "403":
           description: Forbidden
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "404":
           description: Not Found
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Invite donor
@@ -433,25 +447,55 @@ paths:
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "404":
           description: Not Found
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "422":
           description: Unprocessable Content
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
+        "502":
+          description: Bad Gateway
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "504":
+          description: Gateway Timeout
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Get donor matches
       tags:
       - Blood Requests
   /donations:
+    get:
+      description: Get donations from blood requests owned by the logged-in requester
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Donation list
+          schema:
+            $ref: '#/definitions/helper.DonationListSwaggoResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get donations
+      tags:
+      - Donations
     post:
       consumes:
       - application/json
@@ -473,19 +517,19 @@ paths:
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "404":
           description: Not Found
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Create donation
@@ -510,23 +554,23 @@ paths:
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "404":
           description: Not Found
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "422":
           description: Unprocessable Content
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Complete donation
@@ -546,11 +590,11 @@ paths:
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Get donor matches for requester
@@ -576,23 +620,31 @@ paths:
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "403":
           description: Forbidden
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "404":
           description: Not Found
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
+        "502":
+          description: Bad Gateway
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "504":
+          description: Gateway Timeout
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Accept donor invitation
@@ -617,23 +669,23 @@ paths:
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "403":
           description: Forbidden
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "404":
           description: Not Found
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Decline donor invitation
@@ -658,15 +710,27 @@ paths:
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
         "422":
           description: Unprocessable Content
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
+        "502":
+          description: Bad Gateway
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "504":
+          description: Gateway Timeout
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Get route for donor match
@@ -692,15 +756,23 @@ paths:
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "401":
           description: Unauthorized
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/helper.ErrorSwaggoResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
+        "502":
+          description: Bad Gateway
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "504":
+          description: Gateway Timeout
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Get hospitals by city

@@ -4,7 +4,6 @@ import (
 	"context"
 	"donor-service/app/internal/domain"
 	"donor-service/app/internal/dto"
-	"time"
 
 	"github.com/google/uuid"
 )
@@ -30,23 +29,22 @@ func NewGeoapifyUsecase(
 	}
 }
 
-var geoapifyTimeout = 10 * time.Second
-
 func (u *geoapifyUsecase) GetGeoapifyHospitals(
+	ctx context.Context,
 	city string,
 ) ([]domain.GeoapifyHospital, error) {
 
 	ctx, cancel := context.WithTimeout(
-		context.TODO(),
-		geoapifyTimeout,
+		ctx,
+		serviceTimeOut,
 	)
 	defer cancel()
 
 	return u.geoapifyRepo.GetGeoapifyHospitals(ctx, city)
 }
 
-func (u *geoapifyUsecase) GetGeoapifyRoute(donorMatchID uuid.UUID) (*domain.GeoapifyRoute, error) {
-	ctx, cancel := context.WithTimeout(context.TODO(), geoapifyTimeout)
+func (u *geoapifyUsecase) GetGeoapifyRoute(ctx context.Context, donorMatchID uuid.UUID) (*domain.GeoapifyRoute, error) {
+	ctx, cancel := context.WithTimeout(ctx, serviceTimeOut)
 	defer cancel()
 
 	match, err := u.donorMatchRepo.GetByID(ctx, donorMatchID)

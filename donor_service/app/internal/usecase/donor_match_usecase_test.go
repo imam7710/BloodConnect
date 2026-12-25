@@ -181,7 +181,7 @@ func TestDonorMatchUsecase_Invite_BloodRequestError(t *testing.T) {
 		Return(nil, expectedErr).
 		Once()
 
-	result, err := uc.Invite(requesterID, bloodRequestID, donorID)
+	result, err := uc.Invite(context.Background(), requesterID, bloodRequestID, donorID)
 
 	assert.Nil(t, result)
 	assert.ErrorIs(t, err, expectedErr)
@@ -207,7 +207,7 @@ func TestDonorMatchUsecase_Invite_Forbidden(t *testing.T) {
 		}, nil).
 		Once()
 
-	result, err := uc.Invite(requesterID, bloodRequestID, donorID)
+	result, err := uc.Invite(context.Background(), requesterID, bloodRequestID, donorID)
 
 	assert.Nil(t, result)
 	assert.ErrorIs(t, err, domain.ErrForbidden)
@@ -237,7 +237,7 @@ func TestDonorMatchUsecase_Invite_DonorMatchError(t *testing.T) {
 		Return(nil, expectedErr).
 		Once()
 
-	result, err := uc.Invite(requesterID, bloodRequestID, donorID)
+	result, err := uc.Invite(context.Background(), requesterID, bloodRequestID, donorID)
 
 	assert.Nil(t, result)
 	assert.ErrorIs(t, err, expectedErr)
@@ -274,7 +274,7 @@ func TestDonorMatchUsecase_Invite_InvalidStatus(t *testing.T) {
 				}, nil).
 				Once()
 
-			result, err := uc.Invite(requesterID, bloodRequestID, donorID)
+			result, err := uc.Invite(context.Background(), requesterID, bloodRequestID, donorID)
 
 			assert.Nil(t, result)
 			assert.ErrorIs(t, err, domain.ErrInvalidMatchStatus)
@@ -313,7 +313,7 @@ func TestDonorMatchUsecase_Invite_AlreadyInvited(t *testing.T) {
 		Return(existingMatch, nil).
 		Once()
 
-	result, err := uc.Invite(requesterID, bloodRequestID, donorID)
+	result, err := uc.Invite(context.Background(), requesterID, bloodRequestID, donorID)
 
 	require.NoError(t, err)
 	require.NotNil(t, result)
@@ -356,7 +356,7 @@ func TestDonorMatchUsecase_Invite_UpdateStatusError(t *testing.T) {
 		Return(expectedErr).
 		Once()
 
-	result, err := uc.Invite(requesterID, bloodRequestID, donorID)
+	result, err := uc.Invite(context.Background(), requesterID, bloodRequestID, donorID)
 
 	assert.Nil(t, result)
 	assert.ErrorIs(t, err, expectedErr)
@@ -396,7 +396,7 @@ func TestDonorMatchUsecase_Invite_Success(t *testing.T) {
 		Return(nil).
 		Once()
 
-	result, err := uc.Invite(requesterID, bloodRequestID, donorID)
+	result, err := uc.Invite(context.Background(), requesterID, bloodRequestID, donorID)
 
 	require.NoError(t, err)
 	require.NotNil(t, result)
@@ -422,7 +422,7 @@ func TestDonorMatchUsecase_Accept_DonorMatchError(t *testing.T) {
 		Return(nil, expectedErr).
 		Once()
 
-	result, err := uc.Accept(donorID, matchID)
+	result, err := uc.Accept(context.Background(), donorID, matchID)
 
 	assert.Nil(t, result)
 	assert.ErrorIs(t, err, expectedErr)
@@ -448,7 +448,7 @@ func TestDonorMatchUsecase_Accept_Forbidden(t *testing.T) {
 		}, nil).
 		Once()
 
-	result, err := uc.Accept(loggedInDonorID, matchID)
+	result, err := uc.Accept(context.Background(), loggedInDonorID, matchID)
 
 	assert.Nil(t, result)
 	assert.ErrorIs(t, err, domain.ErrForbidden)
@@ -473,7 +473,7 @@ func TestDonorMatchUsecase_Accept_InvalidStatus(t *testing.T) {
 		}, nil).
 		Once()
 
-	result, err := uc.Accept(donorID, matchID)
+	result, err := uc.Accept(context.Background(), donorID, matchID)
 
 	assert.Nil(t, result)
 	assert.ErrorIs(t, err, domain.ErrInvalidMatchStatus)
@@ -506,7 +506,7 @@ func TestDonorMatchUsecase_Accept_BloodRequestError(t *testing.T) {
 		Return(nil, expectedErr).
 		Once()
 
-	result, err := uc.Accept(donorID, matchID)
+	result, err := uc.Accept(context.Background(), donorID, matchID)
 
 	assert.Nil(t, result)
 	assert.ErrorIs(t, err, expectedErr)
@@ -547,7 +547,7 @@ func TestDonorMatchUsecase_Accept_CountAcceptedError(t *testing.T) {
 		Return(int64(0), expectedErr).
 		Once()
 
-	result, err := uc.Accept(donorID, matchID)
+	result, err := uc.Accept(context.Background(), donorID, matchID)
 
 	assert.Nil(t, result)
 	assert.ErrorIs(t, err, expectedErr)
@@ -588,7 +588,7 @@ func TestDonorMatchUsecase_Accept_BloodRequestFulfilled(t *testing.T) {
 		Return(int64(2), nil).
 		Once()
 
-	result, err := uc.Accept(donorID, matchID)
+	result, err := uc.Accept(context.Background(), donorID, matchID)
 
 	assert.Nil(t, result)
 	assert.ErrorIs(t, err, domain.ErrBloodRequestFulfilled)
@@ -637,7 +637,7 @@ func TestDonorMatchUsecase_Accept_DonorProfileError(t *testing.T) {
 		Return(nil, expectedErr).
 		Once()
 
-	result, err := uc.Accept(donorID, matchID)
+	result, err := uc.Accept(context.Background(), donorID, matchID)
 
 	assert.Nil(t, result)
 	assert.ErrorIs(t, err, expectedErr)
@@ -697,7 +697,7 @@ func TestDonorMatchUsecase_Accept_GeoapifyError(t *testing.T) {
 		Return(nil, expectedErr).
 		Once()
 
-	result, err := uc.Accept(donorID, matchID)
+	result, err := uc.Accept(context.Background(), donorID, matchID)
 
 	assert.Nil(t, result)
 	assert.ErrorIs(t, err, expectedErr)
@@ -762,7 +762,7 @@ func TestDonorMatchUsecase_Accept_UpdateDistanceError(t *testing.T) {
 		Return(expectedErr).
 		Once()
 
-	result, err := uc.Accept(donorID, matchID)
+	result, err := uc.Accept(context.Background(), donorID, matchID)
 
 	assert.Nil(t, result)
 	assert.ErrorIs(t, err, expectedErr)
@@ -832,7 +832,7 @@ func TestDonorMatchUsecase_Accept_UpdateStatusError(t *testing.T) {
 		Return(expectedErr).
 		Once()
 
-	result, err := uc.Accept(donorID, matchID)
+	result, err := uc.Accept(context.Background(), donorID, matchID)
 
 	assert.Nil(t, result)
 	assert.ErrorIs(t, err, expectedErr)
@@ -916,7 +916,7 @@ func TestDonorMatchUsecase_Accept_DonationCreateError(t *testing.T) {
 		Return(expectedErr).
 		Once()
 
-	result, err := uc.Accept(donorID, matchID)
+	result, err := uc.Accept(context.Background(), donorID, matchID)
 
 	assert.Nil(t, result)
 	assert.ErrorIs(t, err, expectedErr)
@@ -1018,7 +1018,7 @@ func TestDonorMatchUsecase_Accept_Success(t *testing.T) {
 		Return(nil).
 		Once()
 
-	result, err := uc.Accept(donorID, matchID)
+	result, err := uc.Accept(context.Background(), donorID, matchID)
 
 	require.NoError(t, err)
 	require.NotNil(t, result)
@@ -1050,7 +1050,7 @@ func TestDonorMatchUsecase_Decline_DonorMatchError(t *testing.T) {
 		Return(nil, expectedErr).
 		Once()
 
-	result, err := uc.Decline(donorID, matchID)
+	result, err := uc.Decline(context.Background(), donorID, matchID)
 
 	assert.Nil(t, result)
 	assert.ErrorIs(t, err, expectedErr)
@@ -1073,7 +1073,7 @@ func TestDonorMatchUsecase_Decline_Forbidden(t *testing.T) {
 		}, nil).
 		Once()
 
-	result, err := uc.Decline(loggedInDonorID, matchID)
+	result, err := uc.Decline(context.Background(), loggedInDonorID, matchID)
 
 	assert.Nil(t, result)
 	assert.ErrorIs(t, err, domain.ErrForbidden)
@@ -1097,7 +1097,7 @@ func TestDonorMatchUsecase_Decline_InvalidStatus(t *testing.T) {
 		}, nil).
 		Once()
 
-	result, err := uc.Decline(donorID, matchID)
+	result, err := uc.Decline(context.Background(), donorID, matchID)
 
 	assert.Nil(t, result)
 	assert.ErrorIs(t, err, domain.ErrInvalidMatchStatus)
@@ -1127,7 +1127,7 @@ func TestDonorMatchUsecase_Decline_UpdateStatusError(t *testing.T) {
 		Return(expectedErr).
 		Once()
 
-	result, err := uc.Decline(donorID, matchID)
+	result, err := uc.Decline(context.Background(), donorID, matchID)
 
 	assert.Nil(t, result)
 	assert.ErrorIs(t, err, expectedErr)
@@ -1156,7 +1156,7 @@ func TestDonorMatchUsecase_Decline_Success(t *testing.T) {
 		Return(nil).
 		Once()
 
-	result, err := uc.Decline(donorID, matchID)
+	result, err := uc.Decline(context.Background(), donorID, matchID)
 
 	require.NoError(t, err)
 	require.NotNil(t, result)
@@ -1181,7 +1181,7 @@ func TestDonorMatchUsecase_GetByDonorID_RepositoryError(t *testing.T) {
 		Return(nil, expectedErr).
 		Once()
 
-	result, err := uc.GetByDonorID(requesterID)
+	result, err := uc.GetByDonorID(context.Background(), requesterID)
 
 	assert.Nil(t, result)
 	assert.ErrorIs(t, err, expectedErr)
@@ -1211,7 +1211,7 @@ func TestDonorMatchUsecase_GetByDonorID_Success(t *testing.T) {
 		Return(expected, nil).
 		Once()
 
-	result, err := uc.GetByDonorID(requesterID)
+	result, err := uc.GetByDonorID(context.Background(), requesterID)
 
 	require.NoError(t, err)
 	assert.Equal(t, expected, result)

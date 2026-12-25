@@ -6,10 +6,10 @@ import (
 	"donor-service/app/internal/entity"
 	"donor-service/app/internal/helper"
 	"log"
-	"sync"
 	"time"
 
 	"github.com/google/uuid"
+	"golang.org/x/sync/errgroup"
 )
 
 type bloodReqUsecase struct {
@@ -26,9 +26,13 @@ func NewBloodRequestUsecase(bloodReqRepo domain.BloodRequestRepository, userServ
 
 var timeOut = 10 * time.Second
 var cronTimeOut = 5 * time.Minute
-var serviceTimeOut = 15 * time.Second
 
-func (u *bloodReqUsecase) Create(userID uuid.UUID, req *domain.BloodRequestReq) (*entity.BloodRequest, error) {
+// serviceTimeOut covers operations that call user_service or Geoapify, retries included.
+var serviceTimeOut = 20 * time.Second
+
+const maxParallelSearches = 5
+
+func (u *bloodReqUsecase) Create(ctx context.Context, userID uuid.UUID, req *domain.BloodRequestReq) (*entity.BloodRequest, error) {
 	if req.BloodType == "" ||
 		req.Quantity <= 0 ||
 		req.Urgency == "" ||
@@ -67,44 +71,45 @@ func (u *bloodReqUsecase) Create(userID uuid.UUID, req *domain.BloodRequestReq) 
 		NeededAt:           req.NeededAt,
 	}
 
-	ctx, cancel := context.WithTimeout(context.TODO(), timeOut)
+	createCtx, cancel := context.WithTimeout(ctx, timeOut)
 	defer cancel()
 
-	if err := u.bloodReqRepo.Create(ctx, bloodReq); err != nil {
+	if err := u.bloodReqRepo.Create(createCtx, bloodReq); err != nil {
 		return nil, err
 	}
 
-	_, err := u.SearchMatches("", userID, bloodReq.ID)
-	if err != nil {
-		return nil, err
+	// The request is already saved, so a failed search must not fail the call.
+	// The scheduled job searches again for every pending request.
+	if _, err := u.SearchMatches(ctx, "", userID, bloodReq.ID); err != nil {
+		log.Printf("donor search for new blood request %s failed: %v", bloodReq.ID, err)
 	}
 
 	return bloodReq, nil
 }
 
-func (u *bloodReqUsecase) FindAll(userID uuid.UUID) ([]entity.BloodRequest, error) {
-	ctx, cancel := context.WithTimeout(context.TODO(), timeOut)
+func (u *bloodReqUsecase) FindAll(ctx context.Context, userID uuid.UUID) ([]entity.BloodRequest, error) {
+	ctx, cancel := context.WithTimeout(ctx, timeOut)
 	defer cancel()
 
 	return u.bloodReqRepo.FindAll(ctx, userID)
 }
 
-func (u *bloodReqUsecase) FindOne(userID uuid.UUID, BloodRequestID uuid.UUID) (*entity.BloodRequest, error) {
-	ctx, cancel := context.WithTimeout(context.TODO(), timeOut)
+func (u *bloodReqUsecase) FindOne(ctx context.Context, userID uuid.UUID, BloodRequestID uuid.UUID) (*entity.BloodRequest, error) {
+	ctx, cancel := context.WithTimeout(ctx, timeOut)
 	defer cancel()
 
 	return u.bloodReqRepo.FindOne(ctx, userID, BloodRequestID)
 }
 
-func (u *bloodReqUsecase) Cancel(userID uuid.UUID, BloodRequestID uuid.UUID) error {
-	ctx, cancel := context.WithTimeout(context.TODO(), timeOut)
+func (u *bloodReqUsecase) Cancel(ctx context.Context, userID uuid.UUID, BloodRequestID uuid.UUID) error {
+	ctx, cancel := context.WithTimeout(ctx, timeOut)
 	defer cancel()
 
 	return u.bloodReqRepo.Cancel(ctx, userID, BloodRequestID)
 }
 
-func (u *bloodReqUsecase) GetMatches(BloodRequestID uuid.UUID) ([]entity.DonorMatch, error) {
-	ctx, cancel := context.WithTimeout(context.TODO(), timeOut)
+func (u *bloodReqUsecase) GetMatches(ctx context.Context, BloodRequestID uuid.UUID) ([]entity.DonorMatch, error) {
+	ctx, cancel := context.WithTimeout(ctx, timeOut)
 	defer cancel()
 
 	_, err := u.bloodReqRepo.GetById(ctx, BloodRequestID)
@@ -115,8 +120,8 @@ func (u *bloodReqUsecase) GetMatches(BloodRequestID uuid.UUID) ([]entity.DonorMa
 	return nil, nil
 }
 
-func (u *bloodReqUsecase) SearchMatches(token string, userID uuid.UUID, BloodRequestID uuid.UUID) ([]entity.DonorProfile, error) {
-	ctx, cancel := context.WithTimeout(context.TODO(), serviceTimeOut)
+func (u *bloodReqUsecase) SearchMatches(ctx context.Context, token string, userID uuid.UUID, BloodRequestID uuid.UUID) ([]entity.DonorProfile, error) {
+	ctx, cancel := context.WithTimeout(ctx, serviceTimeOut)
 	defer cancel()
 
 	bloodReq, err := u.bloodReqRepo.FindOne(ctx, userID, BloodRequestID)
@@ -144,8 +149,8 @@ func (u *bloodReqUsecase) SearchMatches(token string, userID uuid.UUID, BloodReq
 	return matches, nil
 }
 
-func (u *bloodReqUsecase) ProcessDonorMatches() error {
-	ctx, cancel := context.WithTimeout(context.Background(), cronTimeOut)
+func (u *bloodReqUsecase) ProcessDonorMatches(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, cronTimeOut)
 	defer cancel()
 
 	pendingReqs, err := u.bloodReqRepo.GetPendingReqs(ctx)
@@ -156,34 +161,34 @@ func (u *bloodReqUsecase) ProcessDonorMatches() error {
 		return nil
 	}
 
-	var wg sync.WaitGroup
+	var group errgroup.Group
+	group.SetLimit(maxParallelSearches)
+
 	for _, req := range pendingReqs {
-		wg.Add(1)
+		if ctx.Err() != nil {
+			break
+		}
 
-		go func(request entity.BloodRequest) {
-			defer wg.Done()
-
-			searchReq := domain.SearchMatchesRequest{
-				BloodType: request.BloodType,
-				City:      request.City,
+		group.Go(func() error {
+			if err := u.matchDonors(ctx, req); err != nil {
+				log.Printf("donor search for blood request %s failed: %v", req.ID, err)
 			}
-
-			matches, err := u.userServiceRepo.SearchMatches(ctx, "", &searchReq)
-			if err != nil {
-				log.Println(err)
-				return
-			}
-
-			if len(matches) > 0 {
-				err = u.bloodReqRepo.CreateMatches(ctx, request.ID, matches)
-				if err != nil {
-					log.Println(err)
-					return
-				}
-			}
-		}(req)
+			return nil
+		})
 	}
-	wg.Wait()
+	_ = group.Wait()
 
-	return nil
+	return ctx.Err()
+}
+
+func (u *bloodReqUsecase) matchDonors(ctx context.Context, req entity.BloodRequest) error {
+	matches, err := u.userServiceRepo.SearchMatches(ctx, "", &domain.SearchMatchesRequest{
+		BloodType: req.BloodType,
+		City:      req.City,
+	})
+	if err != nil || len(matches) == 0 {
+		return err
+	}
+
+	return u.bloodReqRepo.CreateMatches(ctx, req.ID, matches)
 }

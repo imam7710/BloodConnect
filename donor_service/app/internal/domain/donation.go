@@ -33,12 +33,14 @@ type DonationRepository interface {
 		donation uuid.UUID,
 	) (*entity.Donation, error)
 
-	Completed(
+	// Complete marks a pending donation as completed. It also completes the
+	// blood request once enough donors have donated.
+	Complete(
 		ctx context.Context,
 		donationID uuid.UUID,
-		confirmedBy uuid.UUID,
+		requesterID uuid.UUID,
 		donationDate time.Time,
-	) error
+	) (*entity.Donation, error)
 
 	FindAllByRequesterID(
 		ctx context.Context,
@@ -48,16 +50,19 @@ type DonationRepository interface {
 
 type DonationUsecase interface {
 	Create(
+		ctx context.Context,
 		requesterID uuid.UUID,
 		req *DonationReq,
 	) (*entity.Donation, error)
 
 	Completed(
+		ctx context.Context,
 		requesterID uuid.UUID,
 		donationID uuid.UUID,
 	) (*entity.Donation, error)
 
 	FindAll(
+		ctx context.Context,
 		requesterID uuid.UUID,
 	) ([]entity.Donation, error)
 }

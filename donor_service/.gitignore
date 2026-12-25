@@ -1,1 +1,3 @@
 secret.env
+prod_secret.env
+*.exe

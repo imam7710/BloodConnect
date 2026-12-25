@@ -30,10 +30,10 @@ func NewDonationHandler(
 // @Security BearerAuth
 // @Param request body domain.DonationReq true "Donation data"
 // @Success 201 {object} helper.DonationSwaggoResponse "Donation created"
-// @Failure 400 {object} helper.ErrorSwaggoResponse "Bad Request"
-// @Failure 401 {object} helper.ErrorSwaggoResponse "Unauthorized"
-// @Failure 404 {object} helper.ErrorSwaggoResponse "Not Found"
-// @Failure 500 {object} helper.ErrorSwaggoResponse "Internal Server Error"
+// @Failure 400 {object} dto.ErrorResponse "Bad Request"
+// @Failure 401 {object} dto.ErrorResponse "Unauthorized"
+// @Failure 404 {object} dto.ErrorResponse "Not Found"
+// @Failure 500 {object} dto.ErrorResponse "Internal Server Error"
 // @Router /donations [post]
 func (h *DonationHandler) Create(
 	c *echo.Context,
@@ -58,10 +58,11 @@ func (h *DonationHandler) Create(
 	var req domain.DonationReq
 
 	if err := c.Bind(&req); err != nil {
-		return helper.BadRequest(c, err.Error())
+		return helper.BadRequest(c, "invalid request body")
 	}
 
 	donation, err := h.donationUsecase.Create(
+		c.Request().Context(),
 		requesterID,
 		&req,
 	)
@@ -80,7 +81,7 @@ func (h *DonationHandler) Create(
 			return helper.BadRequest(c, err.Error())
 
 		default:
-			return helper.InternalServerError(c, err.Error())
+			return err
 		}
 	}
 
@@ -95,11 +96,11 @@ func (h *DonationHandler) Create(
 // @Security BearerAuth
 // @Param id path string true "Donation ID"
 // @Success 200 {object} helper.DonationSwaggoResponse "Donation completed"
-// @Failure 400 {object} helper.ErrorSwaggoResponse "Bad Request"
-// @Failure 401 {object} helper.ErrorSwaggoResponse "Unauthorized"
-// @Failure 404 {object} helper.ErrorSwaggoResponse "Not Found"
-// @Failure 422 {object} helper.ErrorSwaggoResponse "Unprocessable Content"
-// @Failure 500 {object} helper.ErrorSwaggoResponse "Internal Server Error"
+// @Failure 400 {object} dto.ErrorResponse "Bad Request"
+// @Failure 401 {object} dto.ErrorResponse "Unauthorized"
+// @Failure 404 {object} dto.ErrorResponse "Not Found"
+// @Failure 422 {object} dto.ErrorResponse "Unprocessable Content"
+// @Failure 500 {object} dto.ErrorResponse "Internal Server Error"
 // @Router /donations/{id}/complete [patch]
 func (h *DonationHandler) Completed(
 	c *echo.Context,
@@ -130,6 +131,7 @@ func (h *DonationHandler) Completed(
 	}
 
 	donation, err := h.donationUsecase.Completed(
+		c.Request().Context(),
 		requesterID,
 		donationID,
 	)
@@ -141,11 +143,12 @@ func (h *DonationHandler) Completed(
 		case errors.Is(err, domain.ErrBloodReqNotFound):
 			return helper.NotFound(c, err.Error())
 
-		case errors.Is(err, domain.ErrInvalidDonationStatus):
+		case errors.Is(err, domain.ErrInvalidDonationStatus),
+			errors.Is(err, domain.ErrBloodReqCancelled):
 			return helper.BadRequest(c, err.Error())
 
 		default:
-			return helper.InternalServerError(c, err.Error())
+			return err
 		}
 	}
 
@@ -164,8 +167,8 @@ func (h *DonationHandler) Completed(
 // @Produce json
 // @Security BearerAuth
 // @Success 200 {object} helper.DonationListSwaggoResponse "Donation list"
-// @Failure 401 {object} helper.ErrorSwaggoResponse "Unauthorized"
-// @Failure 500 {object} helper.ErrorSwaggoResponse "Internal Server Error"
+// @Failure 401 {object} dto.ErrorResponse "Unauthorized"
+// @Failure 500 {object} dto.ErrorResponse "Internal Server Error"
 // @Router /donations [get]
 func (h *DonationHandler) FindAll(
 	c *echo.Context,
@@ -180,13 +183,11 @@ func (h *DonationHandler) FindAll(
 	}
 
 	donations, err := h.donationUsecase.FindAll(
+		c.Request().Context(),
 		requesterID,
 	)
 	if err != nil {
-		return helper.InternalServerError(
-			c,
-			err.Error(),
-		)
+		return err
 	}
 
 	return helper.Success(

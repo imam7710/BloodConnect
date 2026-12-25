@@ -62,22 +62,26 @@ type BloodRequestReader interface {
 
 type DonorMatchUsecase interface {
 	Invite(
+		ctx context.Context,
 		requesterID uuid.UUID,
 		bloodRequestID uuid.UUID,
 		donorID uuid.UUID,
 	) (*entity.DonorMatch, error)
 
 	Accept(
+		ctx context.Context,
 		donorID uuid.UUID,
 		matchID uuid.UUID,
 	) (*entity.DonorMatch, error)
 
 	Decline(
+		ctx context.Context,
 		donorID uuid.UUID,
 		matchID uuid.UUID,
 	) (*entity.DonorMatch, error)
 
 	GetByDonorID(
+		ctx context.Context,
 		requesterID uuid.UUID,
 	) ([]entity.DonorMatch, error)
 }

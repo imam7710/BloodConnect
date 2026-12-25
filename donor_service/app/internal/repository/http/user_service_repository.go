@@ -6,9 +6,7 @@ import (
 	"donor-service/app/internal/domain"
 	"donor-service/app/internal/dto"
 	"donor-service/app/internal/entity"
-	"errors"
 	"fmt"
-	"time"
 
 	"github.com/google/uuid"
 
@@ -21,15 +19,10 @@ type userServiceHttpRepo struct {
 }
 
 func NewUserServiceHttpRepo(cfg config.ServicesConfig) domain.UserServiceHttpRepo {
-	client := resty.New()
-
 	baseURL := fmt.Sprintf("%s:%s", cfg.UserURL, cfg.UserPort)
 
-	client.SetBaseURL(baseURL)
-	client.SetTimeout(10 * time.Second)
-
 	return &userServiceHttpRepo{
-		client:       client,
+		client:       newClient(baseURL),
 		serviceToken: cfg.ServiceToken,
 	}
 }
@@ -49,11 +42,8 @@ func (r *userServiceHttpRepo) SearchMatches(ctx context.Context, token string, r
 		SetHeader("Authorization", r.serviceToken).SetContext(ctx).SetQueryParams(queryParams).
 		SetResult(&apiRes).
 		Get("/api/v1/users/donor-profile/search")
-	if err != nil {
+	if err := checkResponse("user_service", res, err); err != nil {
 		return nil, err
-	}
-	if res.IsError() {
-		return nil, errors.New(res.Status())
 	}
 
 	if len(apiRes.Data) == 0 {
@@ -69,11 +59,12 @@ func (r *userServiceHttpRepo) GetDonorProfile(ctx context.Context, donor_id uuid
 		SetHeader("Authorization", r.serviceToken).SetContext(ctx).
 		SetResult(&apiRes).
 		Get("/api/v1/users/donor-profile/" + donor_id.String())
-	if err != nil {
+	if err := checkResponse("user_service", res, err); err != nil {
 		return nil, err
 	}
-	if res.IsError() {
-		return nil, errors.New(res.Status())
+
+	if apiRes.Data == nil {
+		return nil, fmt.Errorf("user_service: %w: no donor profile in response", domain.ErrUpstreamUnavailable)
 	}
 
 	return apiRes.Data, nil
