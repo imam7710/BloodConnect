@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 	"user-service/app/internal/domain"
-	"user-service/app/internal/entity"
+	"user-service/app/internal/dto"
 
 	"github.com/google/uuid"
 )
@@ -22,14 +22,19 @@ func NewDonorProfileUsecase(donorRepo domain.DonorProfileRepository) domain.Dono
 
 var timeOut = 10 * time.Second
 
-func (u *donorProfileUsecase) GetProfile(userID uuid.UUID) (*entity.DonorProfile, error) {
+func (u *donorProfileUsecase) GetProfile(userID uuid.UUID) (*dto.DonorProfileResponse, error) {
 	ctx, cancel := context.WithTimeout(context.TODO(), timeOut)
 	defer cancel()
 
-	return u.donorRepo.GetProfile(ctx, userID)
+	profile, err := u.donorRepo.GetProfile(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+
+	return dto.NewDonorProfileResponse(profile), nil
 }
 
-func (u *donorProfileUsecase) Update(userID uuid.UUID, req *domain.UpdateProfileRequest) (*entity.DonorProfile, error) {
+func (u *donorProfileUsecase) Update(userID uuid.UUID, req *dto.UpdateProfileRequest) (*dto.DonorProfileResponse, error) {
 	ctx, cancel := context.WithTimeout(context.TODO(), timeOut)
 	defer cancel()
 
@@ -59,22 +64,32 @@ func (u *donorProfileUsecase) Update(userID uuid.UUID, req *domain.UpdateProfile
 		return nil, err
 	}
 
-	return profile, nil
+	return dto.NewDonorProfileResponse(profile), nil
 }
 
-func (u *donorProfileUsecase) Search(req *domain.SearchProfileRequest) ([]entity.DonorProfile, error) {
+func (u *donorProfileUsecase) Search(req *dto.SearchProfileRequest) ([]dto.DonorProfileResponse, error) {
 	bloodType := strings.TrimSpace(req.BloodType)
 	city := strings.TrimSpace(req.City)
 
 	ctx, cancel := context.WithTimeout(context.TODO(), timeOut)
 	defer cancel()
 
-	return u.donorRepo.Search(ctx, bloodType, city)
+	profiles, err := u.donorRepo.Search(ctx, bloodType, city)
+	if err != nil {
+		return nil, err
+	}
+
+	return dto.NewDonorProfileResponses(profiles), nil
 }
 
-func (u *donorProfileUsecase) GetByID(ID uuid.UUID) (*entity.DonorProfile, error) {
+func (u *donorProfileUsecase) GetByID(ID uuid.UUID) (*dto.DonorProfileResponse, error) {
 	ctx, cancel := context.WithTimeout(context.TODO(), timeOut)
 	defer cancel()
 
-	return u.donorRepo.GetByID(ctx, ID)
+	profile, err := u.donorRepo.GetByID(ctx, ID)
+	if err != nil {
+		return nil, err
+	}
+
+	return dto.NewDonorProfileResponse(profile), nil
 }

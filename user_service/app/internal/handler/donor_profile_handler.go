@@ -1,8 +1,10 @@
 package handler
 
 import (
+	"errors"
 	"strings"
 	"user-service/app/internal/domain"
+	"user-service/app/internal/dto"
 	"user-service/app/internal/helper"
 
 	"github.com/google/uuid"
@@ -20,14 +22,22 @@ func NewDonorProfileHandler(donorUsecase domain.DonorProfileUsecase) *DonorProfi
 	}
 }
 
+func profileError(c *echo.Context, err error) error {
+	if errors.Is(err, domain.ErrProfileNotFound) {
+		return helper.NotFound(c, "donor profile not found")
+	}
+
+	return err
+}
+
 // @Summary   	 Get a user's donor profile
 // @Tags         DonorProfile
 // @Accept       json
 // @Produce      json
-// @Success      200      {object}  helper.SwaggoResponse{data=entity.DonorProfile}
-// @Failure      400      {object}  helper.ErrorResponse
-// @Failure      422      {object}  helper.ErrorResponse
-// @Failure      500      {object}  helper.ErrorResponse
+// @Success      200      {object}  dto.SuccessResponse{data=dto.DonorProfileResponse}
+// @Failure      401      {object}  dto.ErrorResponse
+// @Failure      404      {object}  dto.ErrorResponse
+// @Failure      500      {object}  dto.ErrorResponse
 // @Security     BearerAuth
 // @Router       /users/donor-profile [get]
 func (h *DonorProfileHandler) GetProfile(c *echo.Context) error {
@@ -38,7 +48,7 @@ func (h *DonorProfileHandler) GetProfile(c *echo.Context) error {
 
 	profile, err := h.donorUsecase.GetProfile(userID)
 	if err != nil {
-		return helper.InternalServerError(c, err.Error())
+		return profileError(c, err)
 	}
 	return helper.Success(c, 200, "Success", profile)
 }
@@ -47,11 +57,12 @@ func (h *DonorProfileHandler) GetProfile(c *echo.Context) error {
 // @Tags         DonorProfile
 // @Accept       json
 // @Produce      json
-// @Param        request  body      domain.UpdateProfileRequest  true  "User Donor Profile Details"
-// @Success      200      {object}  helper.SwaggoResponse{data=entity.DonorProfile}
-// @Failure      400      {object}  helper.ErrorResponse
-// @Failure      422      {object}  helper.ErrorResponse
-// @Failure      500      {object}  helper.ErrorResponse
+// @Param        request  body      dto.UpdateProfileRequest  true  "User Donor Profile Details"
+// @Success      200      {object}  dto.SuccessResponse{data=dto.DonorProfileResponse}
+// @Failure      400      {object}  dto.ErrorResponse
+// @Failure      401      {object}  dto.ErrorResponse
+// @Failure      404      {object}  dto.ErrorResponse
+// @Failure      500      {object}  dto.ErrorResponse
 // @Security     BearerAuth
 // @Router       /users/donor-profile [put]
 func (h *DonorProfileHandler) UpdateProfile(c *echo.Context) error {
@@ -60,15 +71,15 @@ func (h *DonorProfileHandler) UpdateProfile(c *echo.Context) error {
 		return helper.Unauthorized(c, "invalid or missing token")
 	}
 
-	var req domain.UpdateProfileRequest
+	var req dto.UpdateProfileRequest
 
 	if err := c.Bind(&req); err != nil {
-		return helper.BadRequest(c, err.Error())
+		return helper.BadRequest(c, "invalid request body")
 	}
 
 	profile, err := h.donorUsecase.Update(userID, &req)
 	if err != nil {
-		return helper.BadRequest(c, err.Error())
+		return profileError(c, err)
 	}
 
 	return helper.Success(c, 200, "Updated", profile)
@@ -80,14 +91,13 @@ func (h *DonorProfileHandler) UpdateProfile(c *echo.Context) error {
 // @Produce      json
 // @Param 			 blood_type query 		string	 false	 "Blood Type"
 // @Param 			 city       query 		string 	 false 	 "City name"
-// @Success      200      	{object}  helper.SwaggoResponse{data=[]entity.DonorProfile}
-// @Failure      400      	{object}  helper.ErrorResponse
-// @Failure      422      	{object}  helper.ErrorResponse
-// @Failure      500      	{object}  helper.ErrorResponse
-// @Security     BearerAuth
+// @Success      200      	{object}  dto.SuccessResponse{data=[]dto.DonorProfileResponse}
+// @Failure      401      	{object}  dto.ErrorResponse
+// @Failure      500      	{object}  dto.ErrorResponse
+// @Security     ServiceToken
 // @Router       /users/donor-profile/search [get]
 func (h *DonorProfileHandler) Search(c *echo.Context) error {
-	req := domain.SearchProfileRequest{
+	req := dto.SearchProfileRequest{
 		BloodType: c.QueryParam("blood_type"),
 		City:      c.QueryParam("city"),
 	}
@@ -98,7 +108,7 @@ func (h *DonorProfileHandler) Search(c *echo.Context) error {
 
 	profiles, err := h.donorUsecase.Search(&req)
 	if err != nil {
-		return helper.InternalServerError(c, err.Error())
+		return err
 	}
 
 	return helper.Success(c, 200, "Success", profiles)
@@ -109,21 +119,22 @@ func (h *DonorProfileHandler) Search(c *echo.Context) error {
 // @Accept       json
 // @Produce      json
 // @Param        id       path      string true "Donor Profile ID" format(uuid)
-// @Success      200      {object}  helper.SwaggoResponse{data=entity.DonorProfile}
-// @Failure      400      {object}  helper.ErrorResponse
-// @Failure      422      {object}  helper.ErrorResponse
-// @Failure      500      {object}  helper.ErrorResponse
-// @Security     BearerAuth
+// @Success      200      {object}  dto.SuccessResponse{data=dto.DonorProfileResponse}
+// @Failure      400      {object}  dto.ErrorResponse
+// @Failure      401      {object}  dto.ErrorResponse
+// @Failure      404      {object}  dto.ErrorResponse
+// @Failure      500      {object}  dto.ErrorResponse
+// @Security     ServiceToken
 // @Router       /users/donor-profile/{id} [get]
 func (h *DonorProfileHandler) GetByID(c *echo.Context) error {
 	donorID, err := uuid.Parse(c.Param("id"))
 	if err != nil {
-		return helper.BadRequest(c, "invalid blood request id")
+		return helper.BadRequest(c, "invalid donor profile id")
 	}
 
 	profile, err := h.donorUsecase.GetByID(donorID)
 	if err != nil {
-		return helper.InternalServerError(c, err.Error())
+		return profileError(c, err)
 	}
 
 	return helper.Success(c, 200, "Success", profile)

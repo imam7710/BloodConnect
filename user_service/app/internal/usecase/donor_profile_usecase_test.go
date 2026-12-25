@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 	"user-service/app/internal/domain"
+	"user-service/app/internal/dto"
 	"user-service/app/internal/entity"
 	"user-service/app/internal/usecase"
 
@@ -62,7 +63,7 @@ func TestGetProfileSuccess(t *testing.T) {
 	res, err := uc.GetProfile(userID)
 
 	assert.NoError(t, err)
-	assert.Equal(t, &expectedProfile, res)
+	assert.Equal(t, dto.NewDonorProfileResponse(&expectedProfile), res)
 	mockRepo.AssertExpectations(t)
 }
 
@@ -103,7 +104,7 @@ func TestUpdateProfileSuccess(t *testing.T) {
 	newLong := 106.975573
 	newIsAvailable := true
 
-	req := domain.UpdateProfileRequest{
+	req := dto.UpdateProfileRequest{
 		BloodType:   &newBloodType,
 		City:        &newCity,
 		Latitude:    &newLat,
@@ -139,7 +140,7 @@ func TestUpdateProfilePartialUpdate(t *testing.T) {
 	}
 
 	newIsAvailable := true
-	req := domain.UpdateProfileRequest{
+	req := dto.UpdateProfileRequest{
 		IsAvailable: &newIsAvailable,
 	}
 
@@ -165,7 +166,7 @@ func TestSearchProfileSuccess(t *testing.T) {
 		{ID: uuid.New(), UserID: uuid.New(), BloodType: "AB+", City: "Bekasi", IsAvailable: true},
 	}
 
-	req := domain.SearchProfileRequest{
+	req := dto.SearchProfileRequest{
 		BloodType: " AB+ ",
 		City:      " Bekasi ",
 	}
@@ -176,7 +177,7 @@ func TestSearchProfileSuccess(t *testing.T) {
 
 	assert.NoError(t, err)
 	assert.Len(t, res, 2)
-	assert.Equal(t, mockProfiles, res)
+	assert.Equal(t, dto.NewDonorProfileResponses(mockProfiles), res)
 	mockRepo.AssertExpectations(t)
 }
 
@@ -197,6 +198,6 @@ func TestGetByIDSuccess(t *testing.T) {
 	res, err := uc.GetByID(profileID)
 
 	assert.NoError(t, err)
-	assert.Equal(t, &expectedProfile, res)
+	assert.Equal(t, dto.NewDonorProfileResponse(&expectedProfile), res)
 	mockRepo.AssertExpectations(t)
 }

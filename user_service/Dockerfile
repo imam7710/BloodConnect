@@ -16,7 +16,6 @@ FROM alpine:latest
 
 WORKDIR /app
 COPY --from=builder /app/user-service /app/user-service
-COPY secret.env ./secret.env
 
 EXPOSE 1323
 
