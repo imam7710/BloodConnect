@@ -63,6 +63,8 @@ donor_service:
     PATCH  /donations/:id/complete
     GET    /hospitals
 
+Kedua service juga punya GET /health (tanpa /api/v1, tanpa token).
+
 Cara kerja singkat:
 
     1. Requester membuat permintaan darah. Pendonor yang cocok
@@ -77,8 +79,9 @@ Cara kerja singkat:
 KONFIGURASI
 -----------
 
-Tiap service membaca file secret.env di foldernya. File ini tidak
-ikut ke Git. Salin dari secret.env.example lalu isi.
+Tiap service membaca environment variable, lalu file secret.env di
+foldernya untuk variabel yang belum diset. File ini tidak ikut ke
+Git. Salin dari secret.env.example lalu isi.
 
     DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME
                        koneksi PostgreSQL (kedua service)
@@ -87,6 +90,9 @@ ikut ke Git. Salin dari secret.env.example lalu isi.
     USER_URL           alamat user service (donor service)
     USER_PORT          port user service (donor service)
     GEOAPIFY_API_KEY   API key Geoapify (donor service)
+    CORS_ALLOWED_ORIGINS
+                       origin frontend, pisahkan dengan koma
+                       (kedua service)
 
 Tabel memakai prefix schema "team_2.", jadi schema ini harus ada:
 
@@ -106,10 +112,12 @@ Tanpa Docker (jalankan user_service dulu):
 
 Dengan Docker Compose (PostgreSQL dan kedua service sekaligus):
 
+    cp docker/postgres.env.example      docker/postgres.env
     cp docker/user_service.env.example  user_service/secret.env
     cp docker/donor_service.env.example donor_service/secret.env
     (edit kedua secret.env, isi JWT_SECRET, SERVICE_TOKEN,
-     GEOAPIFY_API_KEY)
+     GEOAPIFY_API_KEY. Kalau kredensial di docker/postgres.env
+     diganti, samakan DB_* di kedua secret.env)
     docker compose up --build
 
 Tes:
