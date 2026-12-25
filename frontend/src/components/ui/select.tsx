@@ -6,12 +6,12 @@ import { controlClass } from "./input";
 export function Select({ className = "", ...props }: ComponentProps<"select">) {
   return (
     <div className="relative">
-      <select className={`${controlClass} appearance-none pr-9 ${className}`} {...props} />
+      <select className={`${controlClass} appearance-none pr-8 ${className}`} {...props} />
       <ChevronDown
         aria-hidden
         size={16}
         strokeWidth={1.5}
-        className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted"
+        className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-muted"
       />
     </div>
   );

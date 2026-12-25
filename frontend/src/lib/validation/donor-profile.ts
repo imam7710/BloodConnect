@@ -10,7 +10,12 @@ const LOCATION_MESSAGE = "Pilih lokasi di peta atau isi koordinatnya.";
 export const citySchema = z
   .string()
   .trim()
-  .transform((city) => city.replace(/^kota\s+/i, "").replace(/\s+/g, " "))
+  .transform((city) =>
+    city
+      .replace(/^kota\s+/i, "")
+      .replace(/\s+/g, " ")
+      .replace(/(^|[\s'-])\p{Ll}/gu, (start) => start.toUpperCase()),
+  )
   .pipe(
     z
       .string()
