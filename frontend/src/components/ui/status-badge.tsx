@@ -1,4 +1,6 @@
 import type { MatchStatus, RequestStatus } from "@/lib/api/types";
+import type { DonationRow } from "@/lib/donation-rows";
+import type { InvitationStatus } from "@/lib/invitation-status";
 
 const TONES = {
   success: "bg-success-tint text-success",
@@ -21,6 +23,19 @@ const MATCH_STATUS: Record<MatchStatus, Appearance> = {
   invited: { label: "Diundang", tone: "warning" },
   accepted: { label: "Menerima", tone: "success" },
   declined: { label: "Menolak", tone: "neutral" },
+};
+
+const INVITATION_STATUS: Record<InvitationStatus, Appearance> = {
+  open: { label: "Perlu jawaban", tone: "warning" },
+  accepted: { label: "Anda terima", tone: "success" },
+  declined: { label: "Anda tolak", tone: "neutral" },
+  closed: { label: "Ditutup", tone: "neutral" },
+};
+
+const DONATION_STATUS: Record<DonationRow["status"], Appearance> = {
+  pending: { label: "Menunggu donasi", tone: "warning" },
+  completed: { label: "Selesai", tone: "success" },
+  cancelled: { label: "Permintaan dibatalkan", tone: "neutral" },
 };
 
 export const URGENCY: Record<string, Appearance> = {
@@ -46,6 +61,14 @@ export function RequestStatusBadge({ status }: { status: RequestStatus }) {
 
 export function MatchStatusBadge({ status }: { status: MatchStatus }) {
   return <Badge {...(MATCH_STATUS[status] ?? { label: status, tone: "neutral" })} />;
+}
+
+export function InvitationStatusBadge({ status }: { status: InvitationStatus }) {
+  return <Badge {...INVITATION_STATUS[status]} />;
+}
+
+export function DonationStatusBadge({ status }: { status: DonationRow["status"] }) {
+  return <Badge {...(DONATION_STATUS[status] ?? { label: status, tone: "neutral" })} />;
 }
 
 export function UrgencyBadge({ urgency }: { urgency: string }) {
