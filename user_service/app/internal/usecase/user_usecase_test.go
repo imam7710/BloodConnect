@@ -4,6 +4,7 @@ import (
 	"errors"
 	"testing"
 	"user-service/app/internal/domain"
+	"user-service/app/internal/dto"
 	"user-service/app/internal/entity"
 
 	"github.com/google/uuid"
@@ -14,6 +15,7 @@ import (
 type fakeUserRepository struct {
 	createdUser  *entity.User
 	existingUser *entity.User
+	getErr       error
 }
 
 func (f *fakeUserRepository) Create(user *entity.User) error {
@@ -22,11 +24,15 @@ func (f *fakeUserRepository) Create(user *entity.User) error {
 }
 
 func (f *fakeUserRepository) GetByEmail(email string) (*entity.User, error) {
+	if f.getErr != nil {
+		return nil, f.getErr
+	}
+
 	if f.existingUser != nil {
 		return f.existingUser, nil
 	}
 
-	return nil, errors.New("user not found")
+	return nil, domain.ErrUserNotFound
 }
 
 func TestRegisterSuccess(t *testing.T) {
@@ -34,7 +40,7 @@ func TestRegisterSuccess(t *testing.T) {
 
 	uc := NewUserUsecase(repo)
 
-	req := domain.RegisterRequest{
+	req := dto.RegisterRequest{
 		Name:     "Imam",
 		Email:    "imam@mail.com",
 		Password: "secret123",
@@ -74,7 +80,7 @@ func TestRegisterPasswordTooShort(t *testing.T) {
 	repo := &fakeUserRepository{}
 	uc := NewUserUsecase(repo)
 
-	req := domain.RegisterRequest{
+	req := dto.RegisterRequest{
 		Name:     "Imam",
 		Email:    "imam@mail.com",
 		Password: "123",
@@ -101,7 +107,7 @@ func TestRegisterIgnoresRequestedRole(t *testing.T) {
 	repo := &fakeUserRepository{}
 	uc := NewUserUsecase(repo)
 
-	req := domain.RegisterRequest{
+	req := dto.RegisterRequest{
 		Name:     "Imam",
 		Email:    "imam@mail.com",
 		Password: "secret123",
@@ -119,12 +125,12 @@ func TestRegisterIgnoresRequestedRole(t *testing.T) {
 		t.Fatal("expected user to be created")
 	}
 
-	if user.Role != "user" {
-		t.Errorf("expected role to be forced to \"user\", got %q", user.Role)
+	if repo.createdUser == nil {
+		t.Fatal("user should be created")
 	}
 
-	if repo.createdUser == nil {
-		t.Error("user should be created")
+	if repo.createdUser.Role != "user" {
+		t.Errorf("expected role to be forced to \"user\", got %q", repo.createdUser.Role)
 	}
 }
 
@@ -139,7 +145,7 @@ func TestRegisterDuplicateEmail(t *testing.T) {
 
 	uc := NewUserUsecase(repo)
 
-	req := domain.RegisterRequest{
+	req := dto.RegisterRequest{
 		Name:     "Imam",
 		Email:    "imam@mail.com",
 		Password: "secret123",
@@ -185,7 +191,7 @@ func TestLoginSuccess(t *testing.T) {
 
 	uc := NewUserUsecase(repo)
 
-	req := domain.LoginRequest{
+	req := dto.LoginRequest{
 		Email:    "imam@mail.com",
 		Password: "secret123",
 	}
@@ -223,15 +229,15 @@ func TestLoginWrongPassword(t *testing.T) {
 
 	uc := NewUserUsecase(repo)
 
-	req := domain.LoginRequest{
+	req := dto.LoginRequest{
 		Email:    "imam@mail.com",
 		Password: "salah123",
 	}
 
 	token, err := uc.Login(req)
 
-	if err == nil {
-		t.Fatal("expected error, got nil")
+	if !errors.Is(err, domain.ErrInvalidCredentials) {
+		t.Fatalf("expected ErrInvalidCredentials, got %v", err)
 	}
 
 	if token != "" {
@@ -244,18 +250,42 @@ func TestLoginUserNotFound(t *testing.T) {
 
 	uc := NewUserUsecase(repo)
 
-	req := domain.LoginRequest{
+	req := dto.LoginRequest{
 		Email:    "notfound@mail.com",
 		Password: "secret123",
 	}
 
 	token, err := uc.Login(req)
 
-	if err == nil {
-		t.Fatal("expected error, got nil")
+	if !errors.Is(err, domain.ErrInvalidCredentials) {
+		t.Fatalf("expected ErrInvalidCredentials, got %v", err)
 	}
 
 	if token != "" {
 		t.Error("expected empty token")
+	}
+}
+
+func TestDatabaseErrorIsNotHidden(t *testing.T) {
+	dbErr := errors.New("connection refused")
+	repo := &fakeUserRepository{getErr: dbErr}
+	uc := NewUserUsecase(repo)
+
+	if _, err := uc.Login(dto.LoginRequest{Email: "imam@mail.com", Password: "secret123"}); !errors.Is(err, dbErr) {
+		t.Errorf("login: expected database error, got %v", err)
+	}
+
+	_, err := uc.Register(dto.RegisterRequest{
+		Name:     "Imam",
+		Email:    "imam@mail.com",
+		Password: "secret123",
+		Phone:    "08123456789",
+	})
+	if !errors.Is(err, dbErr) {
+		t.Errorf("register: expected database error, got %v", err)
+	}
+
+	if repo.createdUser != nil {
+		t.Error("user should not be created")
 	}
 }

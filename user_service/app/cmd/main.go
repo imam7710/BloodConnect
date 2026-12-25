@@ -15,11 +15,23 @@ import (
 // @title Restful Blood Donation User Service API
 // @version 1.0
 // @description A RESTful API using Golang Echo and PostgreSQL for a User Service API.
-// @host http://103.247.11.67:1323
 // @BasePath /api/v1
+// @securityDefinitions.apikey BearerAuth
+// @in header
+// @name Authorization
+// @description User token from /users/login, sent as "Bearer <token>".
+// @securityDefinitions.apikey ServiceToken
+// @in header
+// @name Authorization
+// @description SERVICE_TOKEN value without a prefix, for service-to-service calls.
 
 func main() {
-	db, err := config.InitDB()
+	cfg, err := config.Load()
+	if err != nil {
+		log.Fatal("invalid configuration: ", err)
+	}
+
+	db, err := config.InitDB(cfg.DB)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -30,6 +42,10 @@ func main() {
 	); err != nil {
 		log.Fatal("failed to migrate database:", err)
 	}
+
+	healthRepository := repository.NewHealthRepository(db)
+	healthUsecase := usecase.NewHealthUsecase(healthRepository)
+	healthHandler := handler.NewHealthHandler(healthUsecase)
 
 	userRepository := repository.NewUserRepository(db)
 	userUsecase := usecase.NewUserUsecase(userRepository)
@@ -42,6 +58,8 @@ func main() {
 	e := echo.New()
 
 	router.Register(e,
+		cfg,
+		healthHandler,
 		userHandler,
 		donorProfileHandler,
 	)

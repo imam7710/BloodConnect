@@ -1,14 +1,10 @@
 package middleware
 
 import (
-	"log"
-	"net/http"
-	"os"
-	"user-service/app/internal/config"
+	"crypto/subtle"
 	"user-service/app/internal/helper"
 
 	"github.com/golang-jwt/jwt/v5"
-	"github.com/joho/godotenv"
 	echojwt "github.com/labstack/echo-jwt/v5"
 	"github.com/labstack/echo/v5"
 )
@@ -33,9 +29,7 @@ func ParseJwtClaims(next echo.HandlerFunc) echo.HandlerFunc {
 	}
 }
 
-func JwtConfig() echojwt.Config {
-	secret, _ := config.JWTSecret()
-
+func JwtConfig(secret []byte) echojwt.Config {
 	return echojwt.Config{
 		NewClaimsFunc: func(c *echo.Context) jwt.Claims {
 			return new(helper.JwtCustomClaims)
@@ -47,24 +41,15 @@ func JwtConfig() echojwt.Config {
 	}
 }
 
-func StaticTokenAuth(next echo.HandlerFunc) echo.HandlerFunc {
-	return func(c *echo.Context) error {
-		err := godotenv.Load("secret.env")
-		if err != nil {
-			log.Println("using system env")
+func StaticTokenAuth(serviceToken string) echo.MiddlewareFunc {
+	return func(next echo.HandlerFunc) echo.HandlerFunc {
+		return func(c *echo.Context) error {
+			clientToken := c.Request().Header.Get("Authorization")
+			if subtle.ConstantTimeCompare([]byte(clientToken), []byte(serviceToken)) != 1 {
+				return helper.Unauthorized(c, "invalid or missing service token")
+			}
+
+			return next(c)
 		}
-
-		clientToken := c.Request().Header.Get("Authorization")
-		expectedToken := os.Getenv("SERVICE_TOKEN")
-
-		if expectedToken == "" {
-			return echo.NewHTTPError(http.StatusInternalServerError, "missing service token")
-		}
-
-		if clientToken != expectedToken {
-			return echo.NewHTTPError(http.StatusUnauthorized, "invalid or missing service token")
-		}
-
-		return next(c)
 	}
 }

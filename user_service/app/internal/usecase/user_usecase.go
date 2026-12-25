@@ -1,8 +1,10 @@
 package usecase
 
 import (
+	"errors"
 	"strings"
 	"user-service/app/internal/domain"
+	"user-service/app/internal/dto"
 	"user-service/app/internal/entity"
 	"user-service/app/internal/helper"
 
@@ -21,7 +23,7 @@ func NewUserUsecase(userRepository domain.UserRepository) domain.UserUsecase {
 	}
 }
 
-func (u *userUsecase) Register(req domain.RegisterRequest) (*entity.User, error) {
+func (u *userUsecase) Register(req dto.RegisterRequest) (*dto.UserResponse, error) {
 	if strings.TrimSpace(req.Name) == "" ||
 		strings.TrimSpace(req.Email) == "" ||
 		strings.TrimSpace(req.Phone) == "" ||
@@ -33,9 +35,12 @@ func (u *userUsecase) Register(req domain.RegisterRequest) (*entity.User, error)
 		return nil, domain.ErrInvalidInput
 	}
 
-	existingUser, err := u.userRepository.GetByEmail(req.Email)
-	if err == nil && existingUser != nil {
+	_, err := u.userRepository.GetByEmail(req.Email)
+	if err == nil {
 		return nil, domain.ErrEmailExists
+	}
+	if !errors.Is(err, domain.ErrUserNotFound) {
+		return nil, err
 	}
 
 	hashedPassword, err := bcrypt.GenerateFromPassword(
@@ -64,12 +69,15 @@ func (u *userUsecase) Register(req domain.RegisterRequest) (*entity.User, error)
 		return nil, err
 	}
 
-	return user, nil
+	return dto.NewUserResponse(user), nil
 }
 
-func (u *userUsecase) Login(req domain.LoginRequest) (string, error) {
+func (u *userUsecase) Login(req dto.LoginRequest) (string, error) {
 	user, err := u.userRepository.GetByEmail(req.Email)
 	if err != nil {
+		if errors.Is(err, domain.ErrUserNotFound) {
+			return "", domain.ErrInvalidCredentials
+		}
 		return "", err
 	}
 
@@ -77,6 +85,9 @@ func (u *userUsecase) Login(req domain.LoginRequest) (string, error) {
 		[]byte(user.Password),
 		[]byte(req.Password),
 	); err != nil {
+		if errors.Is(err, bcrypt.ErrMismatchedHashAndPassword) {
+			return "", domain.ErrInvalidCredentials
+		}
 		return "", err
 	}
 

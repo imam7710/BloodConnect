@@ -1,39 +1,6 @@
 basePath: /api/v1
 definitions:
-  domain.LoginRequest:
-    properties:
-      email:
-        type: string
-      password:
-        type: string
-    type: object
-  domain.RegisterRequest:
-    properties:
-      email:
-        type: string
-      name:
-        type: string
-      password:
-        type: string
-      phone:
-        type: string
-      role:
-        type: string
-    type: object
-  domain.UpdateProfileRequest:
-    properties:
-      blood_type:
-        type: string
-      city:
-        type: string
-      is_available:
-        type: boolean
-      latitude:
-        type: number
-      longitude:
-        type: number
-    type: object
-  entity.DonorProfile:
+  dto.DonorProfileResponse:
     properties:
       blood_type:
         type: string
@@ -56,12 +23,66 @@ definitions:
       user_id:
         type: string
     type: object
-  entity.LoginUserResponse:
+  dto.ErrorBody:
+    properties:
+      code:
+        type: string
+      details: {}
+      message:
+        type: string
+    type: object
+  dto.ErrorResponse:
+    properties:
+      error:
+        $ref: '#/definitions/dto.ErrorBody'
+    type: object
+  dto.LoginRequest:
+    properties:
+      email:
+        type: string
+      password:
+        type: string
+    type: object
+  dto.LoginResponse:
     properties:
       token:
         type: string
     type: object
-  entity.User:
+  dto.RegisterRequest:
+    properties:
+      email:
+        type: string
+      name:
+        type: string
+      password:
+        type: string
+      phone:
+        type: string
+      role:
+        type: string
+    type: object
+  dto.SuccessResponse:
+    properties:
+      data: {}
+      message:
+        type: string
+      status:
+        type: string
+    type: object
+  dto.UpdateProfileRequest:
+    properties:
+      blood_type:
+        type: string
+      city:
+        type: string
+      is_available:
+        type: boolean
+      latitude:
+        type: number
+      longitude:
+        type: number
+    type: object
+  dto.UserResponse:
     properties:
       created_at:
         type: string
@@ -73,28 +94,9 @@ definitions:
         type: string
       phone:
         type: string
-      role:
-        type: string
       updated_at:
         type: string
     type: object
-  helper.ErrorResponse:
-    properties:
-      detail: {}
-      error_code:
-        type: string
-      message:
-        type: string
-    type: object
-  helper.SwaggoResponse:
-    properties:
-      data: {}
-      message:
-        type: string
-      status:
-        type: string
-    type: object
-host: http://103.247.11.67:1323
 info:
   contact: {}
   description: A RESTful API using Golang Echo and PostgreSQL for a User Service API.
@@ -112,23 +114,23 @@ paths:
           description: OK
           schema:
             allOf:
-            - $ref: '#/definitions/helper.SwaggoResponse'
+            - $ref: '#/definitions/dto.SuccessResponse'
             - properties:
                 data:
-                  $ref: '#/definitions/entity.DonorProfile'
+                  $ref: '#/definitions/dto.DonorProfileResponse'
               type: object
-        "400":
-          description: Bad Request
+        "401":
+          description: Unauthorized
           schema:
-            $ref: '#/definitions/helper.ErrorResponse'
-        "422":
-          description: Unprocessable Entity
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
           schema:
-            $ref: '#/definitions/helper.ErrorResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/helper.ErrorResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Get a user's donor profile
@@ -143,7 +145,7 @@ paths:
         name: request
         required: true
         schema:
-          $ref: '#/definitions/domain.UpdateProfileRequest'
+          $ref: '#/definitions/dto.UpdateProfileRequest'
       produces:
       - application/json
       responses:
@@ -151,23 +153,27 @@ paths:
           description: OK
           schema:
             allOf:
-            - $ref: '#/definitions/helper.SwaggoResponse'
+            - $ref: '#/definitions/dto.SuccessResponse'
             - properties:
                 data:
-                  $ref: '#/definitions/entity.DonorProfile'
+                  $ref: '#/definitions/dto.DonorProfileResponse'
               type: object
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/helper.ErrorResponse'
-        "422":
-          description: Unprocessable Entity
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
           schema:
-            $ref: '#/definitions/helper.ErrorResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/helper.ErrorResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
       security:
       - BearerAuth: []
       summary: Update a user's donor profile
@@ -191,25 +197,29 @@ paths:
           description: OK
           schema:
             allOf:
-            - $ref: '#/definitions/helper.SwaggoResponse'
+            - $ref: '#/definitions/dto.SuccessResponse'
             - properties:
                 data:
-                  $ref: '#/definitions/entity.DonorProfile'
+                  $ref: '#/definitions/dto.DonorProfileResponse'
               type: object
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/helper.ErrorResponse'
-        "422":
-          description: Unprocessable Entity
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
           schema:
-            $ref: '#/definitions/helper.ErrorResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/helper.ErrorResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
       security:
-      - BearerAuth: []
+      - ServiceToken: []
       summary: Get donor profile by ID
       tags:
       - Service
@@ -233,27 +243,23 @@ paths:
           description: OK
           schema:
             allOf:
-            - $ref: '#/definitions/helper.SwaggoResponse'
+            - $ref: '#/definitions/dto.SuccessResponse'
             - properties:
                 data:
                   items:
-                    $ref: '#/definitions/entity.DonorProfile'
+                    $ref: '#/definitions/dto.DonorProfileResponse'
                   type: array
               type: object
-        "400":
-          description: Bad Request
+        "401":
+          description: Unauthorized
           schema:
-            $ref: '#/definitions/helper.ErrorResponse'
-        "422":
-          description: Unprocessable Entity
-          schema:
-            $ref: '#/definitions/helper.ErrorResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/helper.ErrorResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
       security:
-      - BearerAuth: []
+      - ServiceToken: []
       summary: Get donor profiles based on city and blood type
       tags:
       - Service
@@ -267,7 +273,7 @@ paths:
         name: request
         required: true
         schema:
-          $ref: '#/definitions/domain.LoginRequest'
+          $ref: '#/definitions/dto.LoginRequest'
       produces:
       - application/json
       responses:
@@ -275,23 +281,27 @@ paths:
           description: OK
           schema:
             allOf:
-            - $ref: '#/definitions/helper.SwaggoResponse'
+            - $ref: '#/definitions/dto.SuccessResponse'
             - properties:
                 data:
-                  $ref: '#/definitions/entity.LoginUserResponse'
+                  $ref: '#/definitions/dto.LoginResponse'
               type: object
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/helper.ErrorResponse'
-        "422":
-          description: Unprocessable Entity
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
           schema:
-            $ref: '#/definitions/helper.ErrorResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/helper.ErrorResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
       summary: Login into existing account
       tags:
       - Auth
@@ -305,7 +315,7 @@ paths:
         name: request
         required: true
         schema:
-          $ref: '#/definitions/domain.RegisterRequest'
+          $ref: '#/definitions/dto.RegisterRequest'
       produces:
       - application/json
       responses:
@@ -313,24 +323,39 @@ paths:
           description: Created
           schema:
             allOf:
-            - $ref: '#/definitions/helper.SwaggoResponse'
+            - $ref: '#/definitions/dto.SuccessResponse'
             - properties:
                 data:
-                  $ref: '#/definitions/entity.User'
+                  $ref: '#/definitions/dto.UserResponse'
               type: object
         "400":
           description: Bad Request
           schema:
-            $ref: '#/definitions/helper.ErrorResponse'
-        "422":
-          description: Unprocessable Entity
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Conflict
           schema:
-            $ref: '#/definitions/helper.ErrorResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
         "500":
           description: Internal Server Error
           schema:
-            $ref: '#/definitions/helper.ErrorResponse'
+            $ref: '#/definitions/dto.ErrorResponse'
       summary: Creates a new user account
       tags:
       - Auth
+securityDefinitions:
+  BearerAuth:
+    description: User token from /users/login, sent as "Bearer <token>".
+    in: header
+    name: Authorization
+    type: apiKey
+  ServiceToken:
+    description: SERVICE_TOKEN value without a prefix, for service-to-service calls.
+    in: header
+    name: Authorization
+    type: apiKey
 swagger: "2.0"

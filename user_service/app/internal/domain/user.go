@@ -2,26 +2,16 @@ package domain
 
 import (
 	"errors"
+	"user-service/app/internal/dto"
 	"user-service/app/internal/entity"
 )
 
 var (
-	ErrInvalidInput = errors.New("invalid input")
-	ErrEmailExists  = errors.New("email already registered")
+	ErrInvalidInput       = errors.New("invalid input")
+	ErrEmailExists        = errors.New("email already registered")
+	ErrUserNotFound       = errors.New("user not found")
+	ErrInvalidCredentials = errors.New("invalid email or password")
 )
-
-type RegisterRequest struct {
-	Name     string `json:"name"`
-	Email    string `json:"email"`
-	Password string `json:"password"`
-	Phone    string `json:"phone"`
-	Role     string `json:"role"`
-}
-
-type LoginRequest struct {
-	Email    string `json:"email"`
-	Password string `json:"password"`
-}
 
 type UserRepository interface {
 	Create(user *entity.User) error
@@ -29,6 +19,6 @@ type UserRepository interface {
 }
 
 type UserUsecase interface {
-	Register(req RegisterRequest) (*entity.User, error)
-	Login(req LoginRequest) (string, error)
+	Register(req dto.RegisterRequest) (*dto.UserResponse, error)
+	Login(req dto.LoginRequest) (string, error)
 }

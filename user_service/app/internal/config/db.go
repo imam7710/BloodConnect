@@ -2,49 +2,34 @@ package config
 
 import (
 	"fmt"
-	"log"
 
-	"github.com/joho/godotenv"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/schema"
 )
 
-func InitDB() (*gorm.DB, error) {
-	env, err := godotenv.Read("secret.env")
-	if err != nil {
-		log.Fatal("Error loading secret.env file")
-	}
-
-	host := env["DB_HOST"]
-	port := env["DB_PORT"]
-	user := env["DB_USER"]
-	password := env["DB_PASSWORD"]
-	dbname := env["DB_NAME"]
-
+func InitDB(cfg DBConfig) (*gorm.DB, error) {
 	dsn := fmt.Sprintf("host=%s user=%s password=%s dbname=%s port=%s sslmode=disable",
-		host, user, password, dbname, port,
+		cfg.Host, cfg.User, cfg.Password, cfg.Name, cfg.Port,
 	)
 
 	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{
 		NamingStrategy: schema.NamingStrategy{
 			TablePrefix: "team_2.",
 		},
+		TranslateError: true,
 	})
 	if err != nil {
-		fmt.Println("cant connect db:", err)
-		return nil, err
+		return nil, fmt.Errorf("connect to database: %w", err)
 	}
 
 	sqlDB, err := db.DB()
 	if err != nil {
-		fmt.Println("cant get sql.DB instance:", err)
-		return nil, err
+		return nil, fmt.Errorf("get sql.DB instance: %w", err)
 	}
 
-	if err = sqlDB.Ping(); err != nil {
-		fmt.Println("cant ping db:", err)
-		return nil, err
+	if err := sqlDB.Ping(); err != nil {
+		return nil, fmt.Errorf("ping database: %w", err)
 	}
 
 	return db, nil
