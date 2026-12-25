@@ -95,6 +95,8 @@ func (r *donorMatchRepository) GetByDonorID(
 		WithContext(ctx).
 		Preload("BloodRequest").
 		Where("donor_id IN (?)", donorID).
+		// Match yang belum diundang requester tidak ditampilkan ke pendonor.
+		Where("status <> ?", "matched").
 		Find(&donorMatches).
 		Error
 

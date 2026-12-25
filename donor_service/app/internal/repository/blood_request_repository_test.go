@@ -29,7 +29,29 @@ func TestBloodRequestRepository_CreateMatches_IsIdempotent(t *testing.T) {
 	for _, match := range mustMatches(t, repo, req.ID) {
 		statuses[match.DonorID] = match.Status
 	}
-	assert.Equal(t, map[uuid.UUID]string{donors[0].ID: "accepted", donors[1].ID: "invited"}, statuses)
+	assert.Equal(t, map[uuid.UUID]string{donors[0].ID: "accepted", donors[1].ID: "matched"}, statuses)
+}
+
+// Pendonor baru melihat match setelah requester mengundangnya.
+func TestDonorMatchRepository_GetByDonorID_HidesMatchesNotInvited(t *testing.T) {
+	db := openTestDB(t)
+	matchRepo := NewDonorMatchRepository(db)
+	bloodReqRepo := NewBloodRequestRepository(db)
+	ctx := context.Background()
+	req := createBloodRequest(t, db, 1, "pending")
+	donorID := uuid.New()
+	require.NoError(t, bloodReqRepo.CreateMatches(ctx, req.ID, []entity.DonorProfile{{ID: donorID}}))
+
+	visible, err := matchRepo.GetByDonorID(ctx, donorID)
+	require.NoError(t, err)
+	assert.Empty(t, visible)
+
+	require.NoError(t, matchRepo.UpdateStatus(ctx, mustMatches(t, bloodReqRepo, req.ID)[0].ID, "invited"))
+
+	visible, err = matchRepo.GetByDonorID(ctx, donorID)
+	require.NoError(t, err)
+	require.Len(t, visible, 1)
+	assert.Equal(t, "invited", visible[0].Status)
 }
 
 func mustMatches(

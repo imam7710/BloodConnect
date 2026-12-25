@@ -99,7 +99,7 @@ func (r *bloodRequestRepository) CreateMatches(ctx context.Context, reqID uuid.U
 			ID:             uuid.New(),
 			BloodRequestID: reqID,
 			DonorID:        donor.ID,
-			Status:         "invited",
+			Status:         "matched",
 			CreatedAt:      time.Now(),
 			UpdatedAt:      time.Now(),
 		})
